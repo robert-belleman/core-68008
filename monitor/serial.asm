@@ -7,11 +7,15 @@
 ; indivisible write and the 8-bit index wraps at 256 by itself. One slot is
 ; kept free (head+1 = tail means full).
 ;
-; Flow control: when the ring holds RX_HIWATER characters the RxRDY
-; interrupt is disabled, so the 68681's 3-character FIFO fills and its
-; RxRTS logic (MR1A[7]=1) negates RTSN (OP0 high), which tells the FTDI
-; cable to stop sending (if the host uses RTS/CTS). The consumer re-enables
-; the interrupt when the fill drops below RX_LOWATER.
+; Flow control: the monitor drives RTSN (OP0) itself through the OPR set
+; and reset registers; the 68681's own RxRTS logic is off (MR1A[7]=0). The
+; receive service always empties the 68681 FIFO into the ring. When the
+; ring holds RX_HIWATER characters it negates RTSN (OP0 high), which tells
+; the FTDI cable to stop sending (if the host uses RTS/CTS). The space
+; above RX_HIWATER is slack for a sender that only stops a few characters
+; later (an FTDI sends up to 3 more). The consumer asserts RTSN again when
+; the fill drops below RX_LOWATER. Characters are lost only if the ring is
+; really full (v_rxflags bit 0).
 ;
 ; When the caller's interrupt mask is 5 or more (the receive interrupt
 ; cannot be taken) getc polls the 68681 itself, so console input still
@@ -43,6 +47,7 @@ duart_init:
                 move.b  #BAUD_ACR,D_ACR(a0)
                 move.b  #BAUD_CSR,D_CSRA(a0)
                 move.b  #0,D_OPCR(a0)           ; OP2-OP7 are plain outputs
+                clr.b   v_rtsoff
                 move.b  #OP_RTS,D_SOPR(a0)      ; assert RTSN (OP0 low)
                 move.b  #VEC_DUART,D_IVR(a0)
                 move.b  #CR_RXDIS|CR_TXDIS,D_CRB(a0)
@@ -131,9 +136,11 @@ rx_service:
                 sub.b   v_rxtail,d0             ; fill level 0..255
                 cmpi.b  #RX_HIWATER,d0
                 blo    .loop
-                bclr    #IM_RXRDYA,v_imr        ; nearly full: let the FIFO and RTS hold the rest
-                move.b  v_imr,D_IMR(a0)
-                bra    .done
+                tst.b   v_rtsoff
+                bne    .loop
+                move.b  #OP_RTS,D_ROPR(a0)      ; negate RTSN (OP0 high): sender, stop
+                st      v_rtsoff
+                bra    .loop
 .full           bset    #0,v_rxflags            ; ring full: character lost
                 bra    .loop
 .brk            st      v_abort                 ; BREAK always requests an abort
@@ -141,10 +148,10 @@ rx_service:
                 bra    .loop
 .done           rts
 
-; rx_resume: re-enable the receive interrupt once the ring has drained.
+; rx_resume: assert RTSN again once the ring has drained below RX_LOWATER.
 rx_resume:
-                btst    #IM_RXRDYA,v_imr
-                bne    .e
+                tst.b   v_rtsoff
+                beq    .e
                 move.l  d0,-(sp)
                 move.b  v_rxhead,d0
                 sub.b   v_rxtail,d0
@@ -152,8 +159,8 @@ rx_resume:
                 bhs    .x
                 move.w  sr,-(sp)
                 ori.w   #$0700,sr
-                bset    #IM_RXRDYA,v_imr
-                move.b  v_imr,DUART+D_IMR
+                clr.b   v_rtsoff
+                move.b  #OP_RTS,DUART+D_SOPR    ; assert RTSN (OP0 low): sender, go on
                 move.w  (sp)+,sr
 .x              move.l  (sp)+,d0
 .e              rts
