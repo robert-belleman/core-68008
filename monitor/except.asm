@@ -143,7 +143,8 @@ mon_fault:
                 bra     cmd_loop
 
 ; nmi_handler: level 7 autovector (Junior bus NMI). Breaks into the monitor
-; when a user program is interrupted outside the monitor's ROM code; inside
+; when a user program is interrupted outside the monitor's ROM code (eForth,
+; from FORTH_ROM up, counts as a user program); inside
 ; the monitor or one of its services it only sets v_abort, which stops a
 ; running command or is acted on when the TRAP #15 service returns.
 nmi_handler:
@@ -151,7 +152,7 @@ nmi_handler:
                 bne    .flag
                 cmpi.l  #ROM_BASE,2(sp)
                 blo    .user
-                cmpi.l  #ROM_TOP,2(sp)
+                cmpi.l  #FORTH_ROM,2(sp)
                 blo    .flag
 .user           move.w  #V_NMI,-(sp)
                 bra     exc_entry
@@ -424,9 +425,15 @@ mon_entry:
                 blo    .exitp
                 cmpi.l  #ROM_TOP,d0
                 bhs    .exitp
+                cmpi.l  #FORTH_ROM,d0
+                bhs    .fexit
                 tst.l   r_d0+4                  ; BASIC's BYE (exit code 0)
                 bne    cmd_loop                ; BASIC said why already
                 PRINT   <"Back in the monitor. BW (or GO) returns to BASIC.",13,10>
+                bra     cmd_loop
+.fexit          tst.l   r_d0+4                  ; eForth's BYE (exit code 0)
+                bne    .exitp
+                PRINT   <13,10,"Back in the monitor. FW (or GO) returns to eForth.",13,10>
                 bra     cmd_loop
 .exitp          bsr     crlf
                 PRINT   "Program exit (TRAP #15 EXIT), D1=$"

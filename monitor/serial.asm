@@ -234,14 +234,15 @@ duart_isr:
                 bne    .abort
                 rte
 .abort:         ; an abort was requested: break into the monitor if a user
-                ; program was interrupted outside the monitor's ROM code.
-                ; Otherwise leave v_abort set; the monitor or the TRAP #15
-                ; return path acts on it at a safe point.
+                ; program was interrupted outside the monitor's ROM code
+                ; (eForth, from FORTH_ROM up, counts as a program: it runs
+                ; from the flash). Otherwise leave v_abort set; the monitor
+                ; or the TRAP #15 return path acts on it at a safe point.
                 tst.b   v_inmon
                 bne    .x
                 cmpi.l  #ROM_BASE,2(sp)
                 blo    .user
-                cmpi.l  #ROM_TOP,2(sp)
+                cmpi.l  #FORTH_ROM,2(sp)
                 blo    .x
 .user           clr.b   v_abort
                 move.w  #V_BREAK,-(sp)

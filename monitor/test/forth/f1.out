@@ -1,0 +1,220 @@
+[LED OP6=0 OP7=1]
+
+
+MON68K 1.0 for core68008 (MC68008, 8 MHz). Type HE for help.
+RAM $00000-$7FFFF  ROM $80000-$BFFFF  Junior bus $C0000-$CFFFF  68681 $F0000
+> FO
+[LED OP6=0 OP7=0]
+
+eForth 1.0 for MON68K (68008, 32-bit cells), 517632 bytes free
+BYE returns to the monitor; FW there comes back to this session.
+2 3 + . 7 2 - . -6 4 * . 100 7 / . 100 7 MOD . -7 2 / . -7 2 MOD . 5 5 -24 14 2 -4 1 ok
+HEX FF . 10 DECIMAL . $FF . #99 . %1010 . 'A' . -$10 . FF 16 255 99 10 65 -16 ok
+1 2 3 .S DROP DROP DROP .S
+ 1 2 3 <sp
+ <sp ok
+: SQ DUP * ;  : CUBE DUP SQ * ;  5 SQ . 3 CUBE . 25 27 ok
+: COUNTDOWN ( n -- ) BEGIN DUP . 1- DUP 0= UNTIL DROP ;  5 COUNTDOWN 5 4 3 2 1 ok
+: STARS 0 ?DO 42 EMIT LOOP ;  : TRI 1+ 1 DO CR I STARS LOOP ;  4 TRI
+*
+**
+***
+**** ok
+: EVEN? 2 MOD 0= IF ." even" ELSE ." odd" THEN ;  4 EVEN? 7 EVEN?evenodd ok
+: F 3 FOR R@ . NEXT ;  F  : G 10 0 DO I . 2 +LOOP ;  G  : H 0 10 DO I . -3 +LOOP ;  H 3 2 1 0 0 2 4 6 8 10 7 4 1 ok
+: NEST 3 0 DO 2 0 DO J 10 * I + . LOOP LOOP ;  NEST  : LV 10 0 DO I DUP . 4 = IF LEAVE THEN LOOP ;  LV 0 1 10 11 20 21 0 1 2 3 4 ok
+VARIABLE V  42 V !  V @ .  5 V +!  V ?  1000 CONSTANT K  K 3 * . 42 47 3000 ok
+: ARRAY CREATE CELLS ALLOT DOES> SWAP CELLS + ;  5 ARRAY A  77 3 A !  3 A @ . 77 ok
+100000 300000 UM* . .  -1 -1 UM* . .  10 3 5 */ .  1 0 100 UM/MOD . . 6 -64771072 -2 1 6 0 1 ok
+: ST S" hello, world" TYPE ;  ST  CHAR Z .  : TC [CHAR] Q . ;  TChello, world 90 81 ok
+foo foo ?
+: bad ." x" undefined-word ; undefined-word ?
+DROP stack underflow ?
+IF compile only ?
+1 2 3 bad-again bad-again ?
+.S
+ <sp ok
+: sq dup * ;  7 sq .  ' SQ >NAME .ID redefined sq  49sq ok
+SEE CUBE  SEE EVEN?
+: CUBE DUP SQ * ;
+: EVEN? doLIT 2 MOD 0= ?branch 6942 ."| "even" branch 6950 ."| "odd" ; ok
+HERE 64 DUMP
+01D86: 01 3B 39 30 04 44 55 4D 50 3F 4A 51 58 5F 66 6D  .;90.DUMP?JQX_fm
+01D96: 74 7B 82 89 90 97 9E A5 AC B3 BA C1 C8 CF D6 DD  t{..............
+01DA6: 38 31 F2 F9 00 07 0E 15 1C 23 2A 31 38 3F 46 4D  81.......#*18?FM
+01DB6: 54 5B 62 69 70 77 7E 85 8C 93 9A A1 A8 AF B6 BD  T[bipw~......... ok
+WORDS
+sq TC ST A ARRAY K V LV NEST H G F EVEN? TRI STARS COUNTDOWN CUBE SQ hi 
+VER SEE DUMP WORDS .S FORGET >BODY DOES> (does>) CONSTANT VARIABLE 
+CREATE COMPILE-ONLY IMMEDIATE ; : call, OVERT ?UNIQUE .ID ABORT" $" S" 
+." $," +LOOP LOOP ?DO DO WHILE ELSE AFT REPEAT THEN AHEAD IF AGAIN 
+UNTIL NEXT BEGIN FOR >RESOLVE >MARK <RESOLVE <MARK RECURSE [CHAR] 
+POSTPONE COMPILE [COMPILE] ['] ' QUIT QUERY ACCEPT kTAP TAP ^H EVAL .OK 
+] $COMPILE LITERAL [ $INTERPRET ?STACK PRESET ABORT THROW CATCH (head) 
+>NAME NAME> NAME? .( \ ( CHAR TOKEN WORD PACK$ PARSE NUMBER? ? . U. U.R 
+.R str #> SIGN #S # HOLD <# EXTRACT DIGIT abort"| ."| S"| $"| CR TYPE 
+SPACES SPACE NUF? EMIT KEY ?KEY COLD LED BYE TX! ?RX UNUSED MOVE 
+DECIMAL HEX @EXECUTE ALIGN C, W, , ALLOT PAD HERE TIB LAST CP CONTEXT 
+HANDLER HLD 'EVAL CSP #TIB >IN tmp BASE 'PROMPT 'EMIT '?KEY RP0 SP0 
+FALSE TRUE CELL BL WITHIN */ */MOD * M* / MOD /MOD M/MOD UM/MOD UM* 
+DNEGATE D+ UM+ ABS NEGATE ALIGNED CHAR+ CELLS CELL- CELL+ 2/ 2* 1- 1+ - 
++ RSHIFT LSHIFT NOT INVERT XOR OR AND MIN MAX U> U< > < <> = 0> 0<> 0= 
+0< DEPTH PICK 2OVER 2SWAP 2DUP 2DROP ?DUP TUCK NIP -ROT ROT OVER SWAP 
+DUP DROP SP! SP@ >R R@ R> RP! RP@ FILL CMOVE> CMOVE COUNT 2@ 2! +! W@ 
+W! C@ C! @ ! UNLOOP LEAVE J I (+loop) (loop) (?do) (do) (next) ?branch 
+branch doLIT EXECUTE EXIT  ok
+BYE[LED OP6=0 OP7=1]
+
+Back in the monitor. FW (or GO) returns to eForth.
+> R
+PC=000B0D9E  SR=2004 [-S0--Z--]  USP=0007F000  SSP=000019E8
+D0=00000000  D1=00000000  D2=0000FFFF  D3=0000FF45  
+D4=00000045  D5=00000040  D6=00000000  D7=00000000  
+A0=000B0D98  A1=000B0D99  A2=000B0D98  A3=00001D8E  
+A4=00001000  A5=000B16D0  A6=00001600  A7=000019E8
+B0D9E  205D                      MOVEA.L (A5)+,A0
+> GO
+[LED OP6=0 OP7=0]
+ ok
+9 SQ . 81 ok
+: FOREVER BEGIN AGAIN ;  FOREVER[LED OP6=0 OP7=1]
+
+Break
+PC=000B0140  SR=2000 [-S0-----]  USP=0007F000  SSP=000019E4
+D0=000B16CC  D1=000B16BE  D2=0000FFFF  D3=0000FF52  
+D4=00000052  D5=00000000  D6=00000000  D7=00000000  
+A0=000B0140  A1=00001D93  A2=00001D92  A3=00001DB0  
+A4=00001000  A5=00001D9C  A6=00001600  A7=000019E4
+B0140  2A55                      MOVEA.L (A5),A5
+> FW
+[LED OP6=0 OP7=0]
+
+eForth warm start
+6 CUBE . 216 ok
+: LOOPER BEGIN 1 DROP AGAIN ;  LOOPER[LED OP6=0 OP7=1]
+
+Break
+PC=000B012E  SR=2000 [-S0-----]  USP=0007F000  SSP=000019E4
+D0=000B16CC  D1=000B16BE  D2=0000FFFF  D3=0000FF52  
+D4=00000052  D5=00000001  D6=00000000  D7=00000000  
+A0=000B012E  A1=00001DB0  A2=00001DAF  A3=00001DD9  
+A4=00001000  A5=00001DBA  A6=00001600  A7=000019E4
+B012E  2D1D                      MOVE.L  (A5)+,-(A6)
+> GO
+[LED OP6=0 OP7=0]
+[LED OP6=0 OP7=1]
+
+*** Level 7 interrupt autovector (NMI) at $B012E ***
+PC=000B012E  SR=2000 [-S0-----]  USP=0007F000  SSP=000019E4
+D0=000B16CC  D1=000B16BE  D2=0000FFFF  D3=0000FF52  
+D4=00000052  D5=00000001  D6=00000000  D7=00000000  
+A0=000B012E  A1=00001DB0  A2=00001DAF  A3=00001DD9  
+A4=00001000  A5=00001DBA  A6=00001600  A7=000019E4
+B012E  2D1D                      MOVE.L  (A5)+,-(A6)
+> FW
+[LED OP6=0 OP7=0]
+
+eForth warm start
+BYE[LED OP6=0 OP7=1]
+
+Back in the monitor. FW (or GO) returns to eForth.
+> [LED OP6=0 OP7=1]
+
+
+MON68K 1.0 for core68008 (MC68008, 8 MHz). Type HE for help.
+RAM $00000-$7FFFF  ROM $80000-$BFFFF  Junior bus $C0000-$CFFFF  68681 $F0000
+> FW
+[LED OP6=0 OP7=0]
+
+eForth warm start
+4 SQ . 16 ok
+\ demo.fs - pasted into eForth by test/forth/f1.txt (LF line ends) ok
+: FIB ( n -- fib ) DUP 2 < IF EXIT THEN DUP 1- RECURSE SWAP 2 - RECURSE + ; ok
+: PRIME? ( n -- f )
+  DUP 2 < IF DROP 0 EXIT THEN
+  DUP 2 ?DO DUP I MOD 0= IF DROP 0 UNLOOP EXIT THEN LOOP DROP -1 ; ok
+: PRIMES ( n -- ) CR 0 ?DO I PRIME? IF I . THEN LOOP ; ok
+( a comment ) \ another comment ok
+.( demo done)demo done ok
+10 FIB .  20 FIB .  25 PRIMES 55 6765
+ 2 3 5 7 11 13 17 19 23 ok
+FORGET FIB  10 FIB FIB ?
+FORGET DUP in ROM ?
+UNUSED .  COLD 516658
+eForth 1.0 for MON68K (68008, 32-bit cells), 517632 bytes free
+BYE returns to the monitor; FW there comes back to this session.
+3 SQ SQ ?
+1 @[LED OP6=0 OP7=1]
+
+*** Address error, read $00000001 FC=5 (data), IR=$2C90 ***
+    (stacked PC is 2-10 bytes past the faulting instruction; not restartable)
+PC=000B0278  SR=2004 [-S0--Z--]  USP=0007F000  SSP=000019E8
+D0=000B16CC  D1=000B16BE  D2=0000FFFF  D3=0000FF40  
+D4=00000040  D5=00000001  D6=00000000  D7=00000000  
+A0=00000001  A1=000B0275  A2=000B0274  A3=00001A06  
+A4=00001000  A5=000B16D0  A6=000015FC  A7=000019E8
+B0278  205D                      MOVEA.L (A5)+,A0
+> FW
+[LED OP6=0 OP7=0]
+
+eForth warm start
+BYE[LED OP6=0 OP7=1]
+
+Back in the monitor. FW (or GO) returns to eForth.
+> FO 1001
+
+Error: FO start: even, $01000-$7C000 (eForth needs 16K)
+> FO 7D000
+
+Error: FO start: even, $01000-$7C000 (eForth needs 16K)
+> FO 40000
+[LED OP6=0 OP7=0]
+
+eForth 1.0 for MON68K (68008, 32-bit cells), 259584 bytes free
+BYE returns to the monitor; FW there comes back to this session.
+1 2 + . 3 ok
+BYE[LED OP6=0 OP7=1]
+
+Back in the monitor. FW (or GO) returns to eForth.
+> FW 50000
+[LED OP6=0 OP7=0]
+
+eForth 1.0 for MON68K (68008, 32-bit cells), 194048 bytes free
+BYE returns to the monitor; FW there comes back to this session.
+BYE[LED OP6=0 OP7=1]
+
+Back in the monitor. FW (or GO) returns to eForth.
+> HE
+MON68K commands (numbers are hex; #dec %bin 'c' .reg; + and - allowed)
+ MD [addr [len]]          memory dump (Enter continues)
+ MM[.B/.W/.L] addr [v..]  modify memory; no values: interactive
+                          (Enter next, - back, . quit)
+ MF[.B/.W/.L] start end v fill memory
+ MC start end dest        copy memory (overlap safe)
+ MS[.B/.W/.L] start end v [v..]  search;  MS start end "text"
+ CM start end dest        compare memory
+ LO [offset]              load S-records (S1/S2/S3, S5/S6, S7/S8/S9)
+ DU start end [entry]     dump memory as S-records
+ GO [addr]                run (from addr, or continue)
+ GT addr                  run until addr
+ CALL addr                call a subroutine; RTS returns to the monitor
+ T [n]                    trace n instructions (Enter repeats)
+ SO                       step over BSR/JSR/TRAP
+ R  /  R reg value        show / set registers (D0-D7 A0-A7 SP PC SR USP SSP)
+ RI                       reset program registers to defaults
+ BR [addr [count]]        set / list breakpoints (8)
+ BC [n | addr]            clear one / all breakpoints
+ DI [addr [n]]            disassemble (Enter continues)
+ VE [D]                   list changed exception vectors (D: restore all)
+ IN                       memory map and status
+ BA [top]                 EhBASIC, cold start (RAM $01000 to top-1)
+ BW [start]               EhBASIC, warm start (keeps the program)
+ FO [start]               eForth, cold start (RAM start to $7FFFF)
+ FW [start]               eForth, warm start (keeps the dictionary)
+ FL                       show the flash ID
+ FL start end dest [!]    program RAM start..end into the flash at dest
+                          (! allows changing the monitor itself)
+Ctrl-C or BREAK stops a running program; NMI too. Programs call the monitor
+with TRAP #15 (D0.W = function), see MONITOR.md.
+> 
+[end: 60057686 clocks (7.507 s at 8 MHz), 2791187 instructions, 0 overruns]

@@ -210,6 +210,9 @@ cmd_so_i        equ     4
                 CMD     "BA",cmd_ba
                 CMD     "BASIC",cmd_ba
                 CMD     "BW",cmd_bw
+                CMD     "FO",cmd_fo
+                CMD     "FORTH",cmd_fo
+                CMD     "FW",cmd_fw
                 CMD     "FL",cmd_fl
                 dc.b    0                       ; end of table
                 even
@@ -1282,6 +1285,64 @@ bas_start:
                 clr.b   v_stepmode
                 bra     mon_resume
 
+;------------------------------------------------------------ FO / FW
+; FO [start]  eForth cold start with RAM start to $7FFFF (default $01000)
+; FW [start]  eForth warm start: back to the dictionary in RAM. eForth
+;             checks that a session it started is there, else starts cold.
+; Like BASIC, eForth runs as a normal program (supervisor mode, SR = $2000,
+; its stacks inside its RAM), so Ctrl-C, BREAK, NMI, R and GO work as usual.
+cmd_fo:
+                bsr     opt_expr
+                bcc    .s
+                move.l  #USER_RAM,d0
+.s              bsr     end_args
+                bsr     fth_chk
+                bcs    .bad
+                move.l  #FORTH_COLD,d1
+                bra    fth_start
+.bad            ERROR   "FO start: even, $01000-$7C000 (eForth needs 16K)"
+
+cmd_fw:
+                bsr     opt_expr
+                bcc    .s
+                move.l  v_fthbase,d0
+                bne    .s
+                move.l  #USER_RAM,d0            ; after a reset: the default place
+.s              bsr     end_args
+                bsr     fth_chk
+                bcs    .bad
+                move.l  #FORTH_WARM,d1
+                bra    fth_start
+.bad            ERROR   "FW start: even, $01000-$7C000"
+
+; fth_chk: D0 = start; C set if it is odd or outside $01000-$7C000
+fth_chk:
+                btst    #0,d0
+                bne    .bad
+                cmpi.l  #USER_RAM,d0
+                blo    .bad
+                cmpi.l  #RAM_TOP-$4000,d0
+                bhi    .bad
+                andi.b  #$FE,ccr
+                rts
+.bad            ori.b   #1,ccr
+                rts
+
+; fth_start: D0 = eForth RAM start, D1 = entry point
+fth_start:
+                move.l  d0,v_fthbase
+                move.l  d0,r_a0                 ; A0 = RAM start
+                move.l  #RAM_TOP,d2
+                sub.l   d0,d2
+                move.l  d2,r_d0                 ; D0 = RAM size
+                addi.l  #$A00,d0                ; frame goes where eForth's return stack will be
+                move.l  d0,r_ssp
+                move.l  d1,r_pc
+                move.w  #USER_SR_INIT,r_sr
+                clr.b   v_incall
+                clr.b   v_stepmode
+                bra     mon_resume
+
 ;------------------------------------------------------------ T / SO
 ; T [n]   trace n instructions (default 1); empty line repeats
 cmd_t:
@@ -1600,7 +1661,7 @@ cmd_info:
                 PRINT   <"  $00000-$003FF  vector table (RAM copy, user may change)",13,10>
                 PRINT   <"  $00400-$00FFF  monitor workspace and stack (protected)",13,10>
                 PRINT   <"  $01000-$7FFFF  user RAM",13,10>
-                PRINT   <"  $80000-$BFFFF  flash ROM (monitor and EhBASIC; FL programs it)",13,10>
+                PRINT   <"  $80000-$BFFFF  flash ROM (monitor, EhBASIC, eForth; FL programs it)",13,10>
                 PRINT   <"  $C0000-$CFFFF  Junior bus window (1 MHz bus cycles)",13,10>
                 PRINT   <"  $D0000-$EFFFF  unmapped: every access gets a bus error (BERR LED)",13,10>
                 PRINT   <"  $F0000-$FFFFF  68681 DUART (16 registers, repeated)",13,10>
@@ -1657,6 +1718,8 @@ help_text:
  dc.b " IN                       memory map and status",13,10
  dc.b " BA [top]                 EhBASIC, cold start (RAM $01000 to top-1)",13,10
  dc.b " BW [start]               EhBASIC, warm start (keeps the program)",13,10
+ dc.b " FO [start]               eForth, cold start (RAM start to $7FFFF)",13,10
+ dc.b " FW [start]               eForth, warm start (keeps the dictionary)",13,10
  dc.b " FL                       show the flash ID",13,10
  dc.b " FL start end dest [!]    program RAM start..end into the flash at dest",13,10
  dc.b "                          (! allows changing the monitor itself)",13,10

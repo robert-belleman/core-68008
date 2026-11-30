@@ -1,0 +1,115 @@
+# eForth in the ROM: run from test/emu with
+#   ./emu -r ../../monitor.bin -s ../forth/f1.txt
+# cold start, arithmetic and number output, definitions and control
+# structures, CREATE DOES>, errors, BYE and GO, Ctrl-C/BREAK and FW,
+# reset and warm start, a pasted file, FORGET, range checks
+@send FO
+@wait session.
+@send 2 3 + . 7 2 - . -6 4 * . 100 7 / . 100 7 MOD . -7 2 / . -7 2 MOD .
+@wait ok
+@send HEX FF . 10 DECIMAL . $FF . #99 . %1010 . 'A' . -$10 .
+@wait ok
+@send 1 2 3 .S DROP DROP DROP .S
+@wait ok
+@send : SQ DUP * ;  : CUBE DUP SQ * ;  5 SQ . 3 CUBE .
+@wait ok
+@send : COUNTDOWN ( n -- ) BEGIN DUP . 1- DUP 0= UNTIL DROP ;  5 COUNTDOWN
+@wait ok
+@send : STARS 0 ?DO 42 EMIT LOOP ;  : TRI 1+ 1 DO CR I STARS LOOP ;  4 TRI
+@wait ok
+@send : EVEN? 2 MOD 0= IF ." even" ELSE ." odd" THEN ;  4 EVEN? 7 EVEN?
+@wait ok
+@send : F 3 FOR R@ . NEXT ;  F  : G 10 0 DO I . 2 +LOOP ;  G  : H 0 10 DO I . -3 +LOOP ;  H
+@wait ok
+@send : NEST 3 0 DO 2 0 DO J 10 * I + . LOOP LOOP ;  NEST  : LV 10 0 DO I DUP . 4 = IF LEAVE THEN LOOP ;  LV
+@wait ok
+@send VARIABLE V  42 V !  V @ .  5 V +!  V ?  1000 CONSTANT K  K 3 * .
+@wait ok
+@send : ARRAY CREATE CELLS ALLOT DOES> SWAP CELLS + ;  5 ARRAY A  77 3 A !  3 A @ .
+@wait ok
+@send 100000 300000 UM* . .  -1 -1 UM* . .  10 3 5 */ .  1 0 100 UM/MOD . .
+@wait ok
+@send : ST S" hello, world" TYPE ;  ST  CHAR Z .  : TC [CHAR] Q . ;  TC
+@wait ok
+@send foo
+@wait ?
+@send : bad ." x" undefined-word ;
+@wait ?
+@send DROP
+@wait ?
+@send IF
+@wait ?
+@send 1 2 3 bad-again
+@wait ?
+@send .S
+@wait ok
+@send : sq dup * ;  7 sq .  ' SQ >NAME .ID
+@wait ok
+@send SEE CUBE  SEE EVEN?
+@wait ok
+@send HERE 64 DUMP
+@wait ok
+@send WORDS
+@wait ok
+@send BYE
+@wait > 
+R
+@send GO
+@send 9 SQ .
+@wait ok
+@send : FOREVER BEGIN AGAIN ;  FOREVER
+@run 2000000
+@raw 03
+@wait > 
+@send FW
+@wait start
+@send 6 CUBE .
+@wait ok
+@send : LOOPER BEGIN 1 DROP AGAIN ;  LOOPER
+@run 2000000
+@break
+@wait > 
+@send GO
+@run 200000
+@nmi
+@wait > 
+@send FW
+@wait start
+@send BYE
+@wait > 
+@reset
+@send FW
+@wait start
+@send 4 SQ .
+@wait ok
+@file ../forth/demo.fs
+@wait demo done
+@send 10 FIB .  20 FIB .  25 PRIMES
+@wait ok
+@send FORGET FIB  10 FIB
+@wait ?
+@send FORGET DUP
+@wait ?
+@send UNUSED .  COLD
+@wait session.
+@send 3 SQ
+@wait ?
+@send 1 @
+@wait > 
+@send FW
+@wait start
+@send BYE
+@wait > 
+FO 1001
+FO 7D000
+@send FO 40000
+@wait session.
+@send 1 2 + .
+@wait ok
+@send BYE
+@wait > 
+@send FW 50000
+@wait session.
+@send BYE
+@wait > 
+HE

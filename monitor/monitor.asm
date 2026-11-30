@@ -14,6 +14,8 @@
 ;          api.asm       TRAP #15 service interface for user programs
 ;          disasm.asm    MC68000 disassembler
 ;          flash.asm     FL command: program the flash from RAM
+;          basic/        EhBASIC, assembled separately, included at BASIC_ROM
+;          forth/        eForth, assembled separately, included at FORTH_ROM
 ;
 ; The hardware facts this code depends on are listed under HARDWARE
 ; ASSUMPTIONS below and in MONITOR.md. They come from the board's netlist
@@ -92,6 +94,9 @@ ROM_TOP         equ     $C0000
 BASIC_ROM       equ     $A0000          ; EhBASIC image (basic/ehbasic.bin), see BA/BW
 BASIC_COLD      equ     BASIC_ROM       ; A0 = RAM start, D0 = RAM size
 BASIC_WARM      equ     BASIC_ROM+4     ; A0 = RAM start
+FORTH_ROM       equ     $B0000          ; eForth image (forth/eforth.bin), see FO/FW
+FORTH_COLD      equ     FORTH_ROM       ; A0 = RAM start, D0 = RAM size
+FORTH_WARM      equ     FORTH_ROM+4     ; A0 = RAM start, D0 = RAM size
 WIN_BASE        equ     $C0000          ; Junior bus window
 WIN_TOP         equ     $D0000
 NONE_BASE       equ     $D0000          ; bus error range
@@ -238,6 +243,7 @@ v_tmp           rs.l    4
 v_decbuf        rs.b    12              ; putdec/s_dec digits (built backwards)
 v_dis_sp        rs.l    1               ; dis_one stack pointer for d_invalid
 v_basbase       rs.l    1               ; RAM start of the last BA (0: none since reset)
+v_fthbase       rs.l    1               ; RAM start of the last FO (0: none since reset)
 ; ---- user context (saved on every entry, loaded on every resume)
 r_d0            rs.l    8               ; D0-D7
 r_a0            rs.l    7               ; A0-A6
@@ -491,6 +497,13 @@ mon_code_end:                                   ; end of the monitor (FL protect
                 endif
                 dcb.b   BASIC_ROM-*,$FF
 basic_image:    incbin  "basic/ehbasic.bin"
+
+;------------------------------------------------- eForth (assembled separately)
+                if      *>FORTH_ROM
+                fail    "EhBASIC has grown into the eForth area at FORTH_ROM"
+                endif
+                dcb.b   FORTH_ROM-*,$FF
+forth_image:    incbin  "forth/eforth.bin"
 
 rom_end:
                 if      rom_end>(ROM_BASE+ROM_SIZE)

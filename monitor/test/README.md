@@ -47,6 +47,10 @@ dis/  disassembler round trip: gen.py EXT makes slots0/1.bin (every opcode
       plus extension words EXT), dt.asm runs the DISASM API over them,
       cmp.py compares validity with Musashi (valid.c) and reassembles the
       output with vasm -no-opt to compare bytes.
+forth/ f1.txt eForth: cold start, arithmetic and number output, definitions,
+      control structures, CREATE DOES>, errors, SEE/DUMP/WORDS, BYE/GO,
+      Ctrl-C/BREAK/NMI and FW, reset and warm start, a pasted file
+      (demo.fs), FORGET, COLD, FO/FW range checks. f1.out its output.
 flash/ fl1-fl4.txt FL command tests, fu1-fu3.txt FLASHUPD tests, and their
       .out (fl2-fl4 run with an older ROM: /tmp/old.bin = monitor.bin with
       "Type HE for HELP." in the banner):

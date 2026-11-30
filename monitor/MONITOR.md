@@ -16,6 +16,7 @@ RAM $00000-$7FFFF  ROM $80000-$BFFFF  Junior bus $C0000-$CFFFF  68681 $F0000
 | Program the flash | `make flash`. This runs `minipro -p "SST39SF020A@PLCC32" -w monitor.bin`. Check the device name first with `minipro -L SST39SF020`. You need the PLCC32-to-DIP32 adapter. |
 | Example programs | `make examples` gives `examples/hello.s28` and `examples/apidemo.s28` |
 | EhBASIC | `make` first assembles `basic/ehbasic.asm` into `basic/ehbasic.bin` (linked at $A0000). `monitor.asm` pads the image to $A0000 and includes it. |
+| eForth | `make` runs `python3 forth/mkforth.py` to turn `forth/kernel.fs` into `forth/kernel.inc`, assembles `forth/eforth.asm` into `forth/eforth.bin` (linked at $B0000), and `monitor.asm` includes it at $B0000. See `forth/EFORTH.md`. |
 | Update over the serial line | `make s28`, then `LO` and `FL` on the board (see "Programming the flash") |
 
 The image is linked at $80000. The CPU fetches the reset vectors from flash offsets 0 and 4 through the boot overlay (see H2).
@@ -71,6 +72,8 @@ Default user registers (`RI` restores them): PC=$1000, SR=$2000 (supervisor, mas
 | `IN` | Memory map, console settings, receive error flags |
 | `BA [top]` | Start EhBASIC from scratch (cold start), with RAM $01000 to top-1 (default $80000, so all of user RAM) |
 | `BW [start]` | Go back into EhBASIC (warm start). The program and variables stay. |
+| `FO [start]` | Start eForth from scratch (cold start), with RAM start to $7FFFF (default start $01000). `FORTH` does the same. |
+| `FW [start]` | Go back into eForth (warm start). The dictionary stays. |
 | `FL` | Show the flash ID and the protected monitor sectors |
 | `FL start end dest [!]` | Program RAM start..end into the flash at dest (see "Programming the flash"). `!` allows changing the monitor itself. |
 | `HE`, `HELP`, `?` | Help |
@@ -115,6 +118,24 @@ Ready
 * BASIC runs in supervisor mode with SR=$2000 and keeps its 1K stack at the start of its RAM. The monitor commands and breakpoints still work. A breakpoint in BASIC's RAM would be overwritten by the program, so only put breakpoints in machine code that BASIC calls.
 * The `ON IRQ`/`ON NMI` statements of the 6502 EhBASIC don't exist in the 68000 version.
 
+## eForth (`FO`, `FW`)
+
+The flash holds an eForth at $B0000 (source in `forth/`, see `forth/EFORTH.md` for the word list and the internals). It is a Forth in the style of the eForth model by Bill Muench and C. H. Ting: about 100 machine code words, the rest written in Forth, 32-bit cells.
+
+```
+> FO
+eForth 1.0 for MON68K (68008, 32-bit cells), 517632 bytes free
+BYE returns to the monitor; FW there comes back to this session.
+2 3 + . 5 ok
+```
+
+* **`FO [start]`** is a cold start with an empty user dictionary. eForth gets start up to $7FFFF (default $01000, so it shares RAM with BASIC; use e.g. `BA 40000` and `FO 40000` to keep both). It needs at least 16K.
+* **`FW [start]`** is a warm start: your definitions stay. eForth checks that the RAM holds a session it started; if not, it starts cold. Works after the reset button too.
+* **Ctrl-C, a serial BREAK or the NMI** stop eForth in the monitor, even in an endless loop, and show the registers. `GO` continues, `FW` goes back to the `ok` prompt with the dictionary kept.
+* **`BYE`** goes back to the monitor. `GO` or `FW` returns.
+* Pasting source is safe (RTS/CTS). Lines may end in CR, LF or CR LF.
+* An exception (for example `1 @`, a long read at an odd address) ends up in the monitor like for any program; `FW` to go on.
+
 ## Programming the flash (`FL`)
 
 `FL` writes a block of RAM into the flash (SST39SF020A) on the board. You can use it to update the monitor itself over the serial line, without FLASHBOOT and without the T48, or to put your own code or data in the free part of the flash.
@@ -143,7 +164,7 @@ The sectors from $80000 to the end of the monitor code (`FL` without arguments s
 * After a successful verify, the board doesn't return to the old monitor (it is gone). It prints `Starting the new monitor.`, executes `RESET` (68681 and Junior bus) and jumps through the new reset vector, the same way as after power-on. User RAM above $01000 keeps its contents.
 * If a step fails, the monitor in the flash is incomplete. The routine then stays in RAM and waits: press `R` to run the whole job again. Keep the power on. If it keeps failing, program the flash with FLASHBOOT or the T48.
 
-EhBASIC ($A0000) and the free space between the monitor and EhBASIC are not protected.
+EhBASIC ($A0000), eForth ($B0000) and the free space between them and the monitor are not protected.
 
 ### The first time: FLASHUPD
 
@@ -203,7 +224,7 @@ Starting the new monitor.
 
 (This output is from emulator test fl3, where only one sector of the monitor differed.)
 
-`FL` only erases and programs the sectors that changed, so a small change to the monitor is quick. To update only EhBASIC, flash its part of the image: `FL 30000 3FFFF A0000` (no `!` needed).
+`FL` only erases and programs the sectors that changed, so a small change to the monitor is quick. To update only EhBASIC, flash its part of the image: `FL 30000 3FFFF A0000` (no `!` needed). For eForth only: `FL 40000 4FFFF B0000`.
 
 **Tested** in the emulator (`test/emu`, which now models the SST39SF020A command set, busy time and status bits, and warns when code runs from the flash while it is busy): ID, argument checks, programming a blank area, the refusal to erase other data, Y/N, the protection, a bad reset vector, a byte that won't program (with and without the monitor involved), retry with `R`, a full self-update both from a binary in RAM and through `LO` with `monitor.s28`, and FLASHUPD started from the a5707a9 monitor (fu1: update, after which `FL` works; fu2: RAM not filled with $FF first, sum error; fu3: answer N; in fu2 and fu3 the flash is unchanged). The scripts and their output are in `test/flash/`. In every successful update the flash ended up byte-identical to `monitor.bin`. Not yet tested on the board.
 
