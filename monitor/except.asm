@@ -87,7 +87,9 @@ exc_entry:
 ; mon_fault: an exception while the monitor was running. The user context
 ; is not touched. With a recovery point set (v_recpc) control goes there
 ; with D0 = vector and D1 = access address (group 0) or 0; otherwise the
-; fault is reported and the command loop restarts.
+; fault is reported and the command loop restarts (monitor stack reset,
+; SR = $2400 as in cmd_loop). A bus error in unmapped space ($D0000-$EFFFF,
+; which the memory commands may access on purpose) gets a one-line report.
 mon_fault:
                 move.w  (sp)+,d0
                 moveq   #0,d1
@@ -110,7 +112,24 @@ mon_fault:
                 move.w  #$2400,sr
                 bsr     duart_check
                 bsr     crlf
-                PRINT   "*** Monitor error: "
+                cmpi.w  #V_BUSERR,d0
+                bne    .gen
+                cmpi.l  #NONE_BASE,d1
+                blo    .gen
+                cmpi.l  #NONE_TOP-1,d1
+                bhi    .gen
+                PRINT   "Bus error: "
+                btst    #4,d2
+                beq    .uw
+                PRINT   "read"
+                bra    .ua
+.uw             PRINT   "write"
+.ua             PRINT   " at $"
+                move.l  d1,d0
+                bsr     puthex5
+                PRINT   <" (nothing answers there; BERR from GAL1)",13,10>
+                bra     cmd_loop
+.gen            PRINT   "*** Monitor error: "
                 bsr     put_vecname
                 cmpi.w  #V_ADDRERR,d0
                 bhi    .pc

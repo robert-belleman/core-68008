@@ -25,7 +25,7 @@ characters after RTS goes away (default 0: an ideal sender that never
 overruns the FIFO); @track H T reports the maximum of byte H minus byte T
 (the ring fill with H=v_rxhead, T=v_rxtail), at the end or at @track.
 
-fn/   s1-s10.txt scripts, s1-s10.out their output with the final monitor.bin
+fn/   s1-s11.txt scripts, s1-s11.out their output with the final monitor.bin
       (tp.asm/ap.asm are the test programs, *.s the S-record test files):
       s1 breakpoints, pass count, T/SO/GT/CALL, register set
       s2 exceptions (bus, address, zero divide, CHK, privilege, line A/F,
@@ -40,6 +40,9 @@ fn/   s1-s10.txt scripts, s1-s10.out their output with the final monitor.bin
       s9 breakpoint and trace in user mode
       s10 LO of monitor.s28 at full speed with @lag 3: RTS flow control
           with slack (0 bad records, 0 overruns, CM against the flash)
+      s11 monitor accesses to unmapped space $D0000-$EFFFF: MD/MM/MF/CM/MC/MS/
+          DI get a bus error and a one-line report; DU/GO/LO refused
+          (unmap.s); registers, breakpoints and a program run afterwards
 dis/  disassembler round trip: gen.py EXT makes slots0/1.bin (every opcode
       plus extension words EXT), dt.asm runs the DISASM API over them,
       cmp.py compares validity with Musashi (valid.c) and reassembles the

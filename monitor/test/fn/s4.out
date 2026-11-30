@@ -92,8 +92,8 @@ Error: number expected
 > CM 3000 300F 3008
 0 difference(s)
 > MD D0000
-
-Error: not allowed in unmapped space ($D0000-$EFFFF, bus error)
+D0000  
+Bus error: read at $D0000 (nothing answers there; BERR from GAL1)
 > MD 7FFF0 20
 7FFF0  EA F1 F8 FF 06 0D 14 1B  22 29 30 37 3E 45 4C 53  ........")07>ELS
 80000  00 00 10 00 00 08 04 14  00 08 0A C8 00 08 0A D0  ................
@@ -115,4 +115,4 @@ Error: address beyond $FFFFF (20-bit address bus)
 
 Error: address beyond $FFFFF (20-bit address bus)
 > 
-[end: 2012123236 clocks (251.515 s at 8 MHz), 96391619 instructions, 0 overruns]
+[end: 2012128790 clocks (251.516 s at 8 MHz), 96391814 instructions, 0 overruns]

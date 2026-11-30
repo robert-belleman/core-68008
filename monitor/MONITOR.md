@@ -29,7 +29,7 @@ The image is linked at $80000. The CPU fetches the reset vectors from flash offs
 | $01000-$7FFFF | **User RAM** | everything |
 | $80000-$BFFFF | Flash (monitor) | read, disassemble; `FL` programs it |
 | $C0000-$CFFFF | Junior bus window (1 MHz cycles) | everything, including breakpoints |
-| $D0000-$EFFFF | Unmapped: the GAL asserts BERR | refused |
+| $D0000-$EFFFF | Unmapped: GAL1 asserts BERR on every access (the BERR LED lights) | memory commands (`MD`, `MM`, `MF`, `MS`, `CM`, `MC`, `DI`) reach the bus; the monitor reports the bus error (`Bus error: read at $D0000 (nothing answers there; BERR from GAL1)`) and returns to the prompt. No `GO`/`GT`/`CALL`/breakpoints, `LO` or `DU` |
 | $F0000-$FFFFF | 68681 (16 registers, repeated) | single `MM` accesses only |
 
 Default user registers (`RI` restores them): PC=$1000, SR=$2000 (supervisor, mask 0), SSP=$80000 (top of RAM), USP=$7F000, all others 0.
@@ -147,7 +147,7 @@ EhBASIC ($A0000) and the free space between the monitor and EhBASIC are not prot
 
 ### The first time: FLASHUPD
 
-A monitor without `FL` (such as commit a5707a9) can't run `FL`. For that case, `make flashupd` makes `flashupd/flashupd.s28`, which holds a small RAM program (FLASHUPD, at $01000) and the new image (at $10000). The file is about 99K (101790 bytes), so it takes about 27 seconds at 38400 baud (3840 characters per second). On the board:
+A monitor without `FL` (such as commit a5707a9) can't run `FL`. For that case, `make flashupd` makes `flashupd/flashupd.s28`, which holds a small RAM program (FLASHUPD, at $01000) and the new image (at $10000). The file is about 100K (102252 bytes), so it takes about 27 seconds at 38400 baud (3840 characters per second). On the board:
 
 ```
 > MF 10000 4FFFF FF
@@ -162,7 +162,7 @@ LO sets the PC to $01000, so `GO` starts FLASHUPD. It first checks the image in 
 ```
 FLASHUPD: put the MON68K image at RAM $10000-$4FFFF into the flash
 Flash ID $BFB6
-Erase 6 sector(s), program 25947 byte(s)
+Erase 6 sector(s), program 26131 byte(s)
 This replaces the monitor. Keep the power on and don't press reset until
 the new monitor starts. If a step fails, you can try it again.
 Program the flash (Y/N)? Y
@@ -182,7 +182,7 @@ This needs a monitor that already has `FL`. For the first time, see FLASHUPD abo
 make s28
 ```
 
-This makes `monitor.s28`: the 256K image as S-records at $10000-$4FFFF (`bin2srec.py`). Records that hold only $FF are left out, so the file is short (about 94K, about 25 seconds at 38400 baud, 3840 characters per second). Because those records are missing, fill the RAM with $FF first. On the board:
+This makes `monitor.s28`: the 256K image as S-records at $10000-$4FFFF (`bin2srec.py`). Records that hold only $FF are left out, so the file is short (about 95K, about 25 seconds at 38400 baud, 3840 characters per second). Because those records are missing, fill the RAM with $FF first. On the board:
 
 ```
 > MF 10000 4FFFF FF
@@ -220,7 +220,7 @@ Starting the new monitor.
   A TRAP whose vector still points into the monitor (the TRAP #15 services, unused traps) is stepped over as one instruction, so `T` never stops inside the ROM. A TRAP you redirected with `SETVEC` is traced into your handler. If your own program sets T, the monitor reports a trace exception like any other.
 * **Supervisor and user stacks:** the monitor keeps the program's SSP and USP separately, and A7 always means the active one (S bit). The monitor itself runs on its own stack at $1000 and never uses the program's stack. The one exception is the 6-byte RTE frame it builds on the program's SSP to start or resume it. Before resuming, the PC must be even and within 20 bits, the SSP even and in $01008-$80000, and the USP even (when in user mode). Only the defined SR bits are kept ($A71F).
 * **Exceptions** get a name and a register dump. Bus and address errors also show the access address, read/write, function code, program/data, and the instruction register. The 68000 stacks a PC 2-10 bytes beyond the faulting instruction for these, so the monitor tells you they cannot be restarted. For TRAP, TRAPV, CHK and zero divide the PC shown is the next instruction. For illegal, privilege and line A/F it is the faulting instruction.
-* **Monitor faults are kept apart from program faults.** Before an exception is handled, the monitor checks whether it was running itself (`v_inmon`). If it was, the program's saved registers are not touched. The fault is reported as `*** Monitor error`, or caught at a recovery point, and the monitor goes back to its prompt. Most such faults are prevented anyway, because every address a command touches is checked against the memory map first.
+* **Monitor faults are kept apart from program faults.** Before an exception is handled, the monitor checks whether it was running itself (`v_inmon`). If it was, the program's saved registers are not touched. The fault is reported as `*** Monitor error`, or caught at a recovery point, and the monitor goes back to its prompt with its own stack reset. Most such faults are prevented anyway, because every address a command touches is checked against the memory map first. The exception is unmapped space ($D0000-$EFFFF): the memory commands may access it on purpose, so you can see GAL1's bus error and the BERR LED. Such a bus error is reported in one line, e.g. `Bus error: write at $E0000 (nothing answers there; BERR from GAL1)`, and the prompt comes back; the program's registers and the breakpoints stay as they were. `LO` and `DU` stay refused there, because a bus error halfway through an S-record transfer can't end cleanly (the rest of the file would arrive as commands).
 * **CALL** pushes a return address that points to an `ILLEGAL` in ROM. The subroutine's RTS lands there, the monitor recognises it, checks the stack pointer, and restores the old PC.
 * **Ctrl-C/BREAK/NMI** while a program runs: if the CPU was in the program, it stops at once (`Break`). If it was inside a monitor service, the request waits until the TRAP #15 call returns, then the program stops at the instruction after the TRAP. With the interrupt mask at 5 or above, the 68681 interrupt can't be taken, so Ctrl-C only works when the program calls GETC/KBHIT (polling) or through the NMI.
 
@@ -266,7 +266,7 @@ Notes for programs:
 
 Taken from the rev 0.2 netlist and the GAL equations. If one of these is different on the real board, the monitor needs changing.
 
-* **H1** Memory map as in the table above. The Junior window always gets DTACK, even with no card present. $D0000-$EFFFF gets BERR from GAL1. The 68681 has RS1-RS4 on A0-A3.
+* **H1** Memory map as in the table above. The Junior window always gets DTACK, even with no card present. $D0000-$EFFFF gets BERR from GAL1 (and GAL3 lights the sticky BERR LED); the monitor's memory commands can access it on purpose. The 68681 has RS1-RS4 on A0-A3.
 * **H2** The boot overlay is set only by ~PORST and cleared by the first cycle at $8xxxx. Writes always reach the SRAM. The RESET instruction does not turn the overlay back on.
 * **H3** The CPU's ~RESET output resets the 68681 and the Junior bus (BRES). The monitor detects a reset 68681 from its IVR reading back $0F.
 * **H4** Interrupt levels: 5 = 68681 (vectored, IVR = 64), 2 = Junior IRQ (autovector 26), 7 = Junior NMI (autovector 31, edge-triggered, can't be masked). The 48-pin 68008 has only levels 2, 5 and 7.

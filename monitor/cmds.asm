@@ -18,6 +18,7 @@ ACC_R           equ     1               ; may be read
 ACC_W           equ     2               ; may be written
 ACC_B           equ     4               ; block commands allowed (no side effects on read)
 ACC_X           equ     8               ; may hold code to execute
+ACC_S           equ     16              ; S-record load/dump (LO, DU): real memory, no bus errors
 
 ;------------------------------------------------------------ command loop
 cmd_loop:
@@ -607,12 +608,16 @@ REGION          macro
 REG_SIZE        equ     14
 
 regions:
-                REGION  $00000,$003FF,ACC_R|ACC_W|ACC_B,rn_vec
-                REGION  $00400,$00FFF,ACC_R|ACC_B,rn_mon
-                REGION  $01000,$7FFFF,ACC_R|ACC_W|ACC_B|ACC_X,rn_ram
-                REGION  $80000,$BFFFF,ACC_R|ACC_B|ACC_X,rn_rom
-                REGION  $C0000,$CFFFF,ACC_R|ACC_W|ACC_B|ACC_X,rn_win
-                REGION  $D0000,$EFFFF,0,rn_none
+                REGION  $00000,$003FF,ACC_R|ACC_W|ACC_B|ACC_S,rn_vec
+                REGION  $00400,$00FFF,ACC_R|ACC_B|ACC_S,rn_mon
+                REGION  $01000,$7FFFF,ACC_R|ACC_W|ACC_B|ACC_X|ACC_S,rn_ram
+                REGION  $80000,$BFFFF,ACC_R|ACC_B|ACC_X|ACC_S,rn_rom
+                REGION  $C0000,$CFFFF,ACC_R|ACC_W|ACC_B|ACC_X|ACC_S,rn_win
+                ; Unmapped: the monitor's memory commands may access it, so
+                ; the bus error (GAL1 BERR, BERR LED) can be seen; mon_fault
+                ; reports it. No code there, and no LO/DU (a bus error in the
+                ; middle of an S-record transfer cannot end cleanly).
+                REGION  $D0000,$EFFFF,ACC_R|ACC_W|ACC_B,rn_none
                 REGION  $F0000,$FFFFF,ACC_R|ACC_W,rn_duart
                 dc.l    -1
 
@@ -621,7 +626,7 @@ rn_mon          dc.b    "the monitor workspace ($00400-$00FFF)",0
 rn_ram          dc.b    "user RAM ($01000-$7FFFF)",0
 rn_rom          dc.b    "the flash ROM ($80000-$BFFFF; FL programs it from RAM)",0
 rn_win          dc.b    "the Junior bus window ($C0000-$CFFFF)",0
-rn_none         dc.b    "unmapped space ($D0000-$EFFFF, bus error)",0
+rn_none         dc.b    "unmapped space ($D0000-$EFFFF; every access gets a bus error)",0
 rn_duart        dc.b    "the 68681 registers ($F0000-$FFFFF; single accesses with MM only)",0
                 even
 
@@ -1597,7 +1602,7 @@ cmd_info:
                 PRINT   <"  $01000-$7FFFF  user RAM",13,10>
                 PRINT   <"  $80000-$BFFFF  flash ROM (monitor and EhBASIC; FL programs it)",13,10>
                 PRINT   <"  $C0000-$CFFFF  Junior bus window (1 MHz bus cycles)",13,10>
-                PRINT   <"  $D0000-$EFFFF  unmapped (bus error)",13,10>
+                PRINT   <"  $D0000-$EFFFF  unmapped: every access gets a bus error (BERR LED)",13,10>
                 PRINT   <"  $F0000-$FFFFF  68681 DUART (16 registers, repeated)",13,10>
                 PRINT   <"Console 38400 8N1 on channel A, RTS/CTS (RTS driven by the monitor)",13,10>
                 PRINT   "Receive errors since reset: "

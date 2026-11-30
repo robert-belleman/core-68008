@@ -1,0 +1,91 @@
+[LED OP6=0 OP7=1]
+
+
+MON68K 1.0 for core68008 (MC68008, 8 MHz). Type HE for help.
+RAM $00000-$7FFFF  ROM $80000-$BFFFF  Junior bus $C0000-$CFFFF  68681 $F0000
+> BR 1008
+1: $01008
+> MD D0000
+D0000  
+Bus error: read at $D0000 (nothing answers there; BERR from GAL1)
+> MD EFFF0 10
+EFFF0  
+Bus error: read at $EFFF0 (nothing answers there; BERR from GAL1)
+> MD EFFF0 20
+
+Error: not allowed in the 68681 registers ($F0000-$FFFFF; single accesses with MM only)
+> MM D0000
+D0000  
+Bus error: read at $D0000 (nothing answers there; BERR from GAL1)
+> MM D0000 12
+
+Bus error: write at $D0000 (nothing answers there; BERR from GAL1)
+> MM.W E0000 1234
+
+Bus error: write at $E0000 (nothing answers there; BERR from GAL1)
+> MF D0000 D000F 0
+
+Bus error: write at $D0000 (nothing answers there; BERR from GAL1)
+> CM 10000 1000F D0000
+
+Bus error: read at $D0000 (nothing answers there; BERR from GAL1)
+> MC D0000 D000F 10000
+
+Bus error: read at $D0000 (nothing answers there; BERR from GAL1)
+> MS D0000 D00FF 0
+
+Bus error: read at $D0000 (nothing answers there; BERR from GAL1)
+> DI D0000
+
+Bus error: read at $D0000 (nothing answers there; BERR from GAL1)
+> DU D0000 D000F
+
+Error: not allowed in unmapped space ($D0000-$EFFFF; every access gets a bus error)
+> GO D0000
+
+Error: not allowed in unmapped space ($D0000-$EFFFF; every access gets a bus error)
+> LO
+Send the S-record file now (ESC or Ctrl-C cancels)
+
+[timeout after 'LO']
+0 bytes in 1 data records
+1 bad record(s); first is record 1: address not writable (or beyond $FFFFF)
+LOAD FAILED: bad records were not written; PC unchanged
+> R
+PC=00001000  SR=2000 [-S0-----]  USP=0007F000  SSP=00080000
+D0=00000000  D1=00000000  D2=00000000  D3=00000000  
+D4=00000000  D5=00000000  D6=00000000  D7=00000000  
+A0=00000000  A1=00000000  A2=00000000  A3=00000000  
+A4=00000000  A5=00000000  A6=00000000  A7=00080000
+01000  7000                      MOVEQ   #$0,D0
+> BR
+1: $01008
+> GO 1000
+[LED OP6=0 OP7=0]
+[LED OP6=0 OP7=1]
+
+Breakpoint 1 at $01008
+PC=00001008  SR=2000 [-S0-----]  USP=0007F000  SSP=00080000
+D0=00000001  D1=00000001  D2=00000000  D3=00000000  
+D4=00000000  D5=00000000  D6=00000000  D7=00000005  
+A0=00000000  A1=00000000  A2=00000000  A3=00000000  
+A4=00000000  A5=00000000  A6=00000000  A7=00080000
+01008  51CF FFFA                 DBRA    D7,$01004
+> BC
+All breakpoints cleared
+> MD 10000 10
+10000  5A 61 68 6F 76 7D 84 8B  92 99 A0 A7 AE B5 BC C3  Zahov}..........
+> IN
+MON68K 1.0  MC68008 at 8 MHz, 20-bit address bus
+  $00000-$003FF  vector table (RAM copy, user may change)
+  $00400-$00FFF  monitor workspace and stack (protected)
+  $01000-$7FFFF  user RAM
+  $80000-$BFFFF  flash ROM (monitor and EhBASIC; FL programs it)
+  $C0000-$CFFFF  Junior bus window (1 MHz bus cycles)
+  $D0000-$EFFFF  unmapped: every access gets a bus error (BERR LED)
+  $F0000-$FFFFF  68681 DUART (16 registers, repeated)
+Console 38400 8N1 on channel A, RTS/CTS (RTS driven by the monitor)
+Receive errors since reset: none
+Ctrl-C break into the monitor: on
+> 
+[end: 403952792 clocks (50.494 s at 8 MHz), 19343259 instructions, 0 overruns]

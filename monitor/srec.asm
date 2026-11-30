@@ -152,7 +152,7 @@ cmd_lo:
                 add.l   d5,d3
                 bcs    .ovf
                 subq.l  #1,d3
-                moveq   #ACC_W|ACC_B,d4
+                moveq   #ACC_W|ACC_B|ACC_S,d4
                 bsr     range_test
                 tst.w   d0
                 bne    .range
@@ -349,7 +349,7 @@ cmd_du:
                 bsr     chk_addr
                 move.l  d0,d5
 .e              bsr     end_args
-                moveq   #ACC_R|ACC_B,d4
+                moveq   #ACC_R|ACC_B|ACC_S,d4
                 bsr     chk_range
                 ; S0 header: address 0000, data "MON68K"
                 PRINT   "S0"

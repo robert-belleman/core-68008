@@ -1,0 +1,27 @@
+# Monitor accesses to unmapped space ($D0000-$EFFFF): each one reaches the
+# bus, gets a bus error and a one-line report, and the prompt comes back.
+# Afterwards the user registers, breakpoints and a program run are normal.
+@load tp.bin 1000
+BR 1008
+MD D0000
+MD EFFF0 10
+MD EFFF0 20
+MM D0000
+MM D0000 12
+MM.W E0000 1234
+MF D0000 D000F 0
+CM 10000 1000F D0000
+MC D0000 D000F 10000
+MS D0000 D00FF 0
+DI D0000
+DU D0000 D000F
+GO D0000
+LO
+@file unmap.s
+@wait > 
+R
+BR
+GO 1000
+BC
+MD 10000 10
+IN

@@ -30,7 +30,11 @@
 ;                      (the FL command, flash.asm).
 ;       $C0000-$CFFFF  Junior/Elektor bus window (1 MHz PHI2 bridge, GAL2).
 ;                      Always acknowledged (JDTACK), even if no card answers.
-;       $D0000-$EFFFF  unmapped: GAL1 asserts BERR -> bus error exception.
+;       $D0000-$EFFFF  unmapped: GAL1 asserts BERR -> bus error exception
+;                      (and GAL3 lights the sticky BERR LED). The monitor's
+;                      memory commands may access it on purpose; mon_fault
+;                      (except.asm) reports the bus error and returns to
+;                      the prompt.
 ;       $F0000-$FFFFF  MC68681 DUART. RS1-RS4 = A0-A3, so the 16 registers sit
 ;                      at consecutive byte addresses $F0000-$F000F and repeat
 ;                      every 16 bytes up to $FFFFF.

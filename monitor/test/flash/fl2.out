@@ -41,11 +41,11 @@ MON68K 1.0  MC68008 at 8 MHz, 20-bit address bus
   $01000-$7FFFF  user RAM
   $80000-$BFFFF  flash ROM (monitor and EhBASIC; FL programs it)
   $C0000-$CFFFF  Junior bus window (1 MHz bus cycles)
-  $D0000-$EFFFF  unmapped (bus error)
+  $D0000-$EFFFF  unmapped: every access gets a bus error (BERR LED)
   $F0000-$FFFFF  68681 DUART (16 registers, repeated)
 Console 38400 8N1 on channel A, RTS/CTS (RTS driven by the monitor)
 Receive errors since reset: none
 Ctrl-C break into the monitor: on
 > 
-[end: 162813812 clocks (20.352 s at 8 MHz), 13313389 instructions, 0 overruns]
+[end: 162823832 clocks (20.353 s at 8 MHz), 13313749 instructions, 0 overruns]
 [flash: 4077 bytes programmed, 1 sector erases, 0 chip erases]
