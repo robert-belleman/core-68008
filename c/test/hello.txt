@@ -1,0 +1,7 @@
+LO
+@file examples/hello.s28
+@wait > 
+GO
+@wait name: 
+@send Rob
+@wait > 

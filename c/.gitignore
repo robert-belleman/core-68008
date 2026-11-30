@@ -1,0 +1,7 @@
+*.o
+*.elf
+*.srec
+*.map
+*.lst
+*.got
+examples/*.s28
