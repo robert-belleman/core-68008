@@ -4,7 +4,7 @@ Single-board 68008 system with a Elektor Junior bus interface
 The core68008 board is a complete MC68008 computer on one 160 x 100 mm,
 4-layer PCB: CPU, 512K RAM, 256K flash, a 68681 DUART for the serial console
 and a bridge that runs cards for the Elektor Junior bus at 1 MHz. It boots
-into the MON68K monitor, which includes Enhanced BASIC.
+into the MON68K monitor, which includes Enhanced BASIC and eForth.
 
 Status (2026-11-24): the first PCBs are built and run the monitor from
 flash over the FTDI serial link. See [Known issues](#known-issues-and-changes-for-the-next-revision)
@@ -29,9 +29,9 @@ for the fixes made on the bench.
 | Range | Device |
 |---|---|
 | $00000-$7FFFF | SRAM (at reset the boot overlay maps the flash here for reads) |
-| $80000-$BFFFF | Flash: MON68K at $80000, EhBASIC at $A0000 |
+| $80000-$BFFFF | Flash: MON68K at $80000, EhBASIC at $A0000, eForth at $B0000 |
 | $C0000-$CFFFF | Junior bus window (1 MHz bus cycles) |
-| $D0000-$EFFFF | unused, bus error |
+| $D0000-$EFFFF | unused, bus error (the monitor lets memory commands reach it and reports the BERR) |
 | $F0000-$FFFFF | 68681 DUART (16 registers, repeated) |
 
 The boot overlay is set by the power-on reset and switched off by the first
@@ -41,7 +41,8 @@ user registers, is in [monitor/MONITOR.md](monitor/MONITOR.md#memory-map-as-the-
 
 ## Hardware
 
-The schematic is a hierarchical KiCad 10 project, `core68008.kicad_pro`:
+The KiCad files are in [kicad/](kicad/). The schematic is a hierarchical KiCad 10
+project, [kicad/core68008.kicad_pro](kicad/core68008.kicad_pro):
 
 | Sheet | Contents |
 |---|---|
@@ -51,7 +52,8 @@ The schematic is a hierarchical KiCad 10 project, `core68008.kicad_pro`:
 | `bridge.kicad_sch` | GAL2 bridge (U3), GAL3 busdbg (U11), 74LS245 buffers (U7-U9), 74HCT573 read latch (U10), Junior bus connector J1 |
 | `power.kicad_sch` | 8 MHz oscillator X1, DS1233 reset (U14), reset button, decoupling |
 
-The PCB is `core68008.kicad_pcb`; extra footprints are in `core68008.pretty/`.
+The PCB is `kicad/core68008.kicad_pcb`; extra footprints are in `kicad/core68008.pretty/`
+(found through `kicad/fp-lib-table`).
 
 ### GALs
 
@@ -82,19 +84,23 @@ Each `.pld` file explains its equations.
 |---|---|---|
 | [monitor/](monitor/) | MON68K, the ROM monitor: memory and register commands, S-record loading (`LO`), disassembler, breakpoints, tracing, a TRAP #15 API for user programs, and `FL` to reprogram the flash from RAM | [MONITOR.md](monitor/MONITOR.md) |
 | [monitor/basic/](monitor/basic/) | Lee Davison's Enhanced BASIC 3.54 at $A0000. Start it with `BA` (cold) or `BW` (warm); `BYE` returns to the monitor | [MONITOR.md, EhBASIC](monitor/MONITOR.md#ehbasic-ba-bw) |
+| [monitor/forth/](monitor/forth/) | eForth at $B0000 (32-bit cells, eForth model). Start it with `FO` (cold) or `FW` (warm); `BYE` returns to the monitor | [MONITOR.md, eForth](monitor/MONITOR.md#eforth-fo-fw), [EFORTH.md](monitor/forth/EFORTH.md) |
 | [monitor/flashupd/](monitor/flashupd/) | FLASHUPD: loads a new monitor into the flash from a monitor that doesn't have `FL` yet | [MONITOR.md, FLASHUPD](monitor/MONITOR.md#the-first-time-flashupd) |
 | [monitor/examples/](monitor/examples/) | example user programs and the API include file `mon68k.inc` | [MONITOR.md, API](monitor/MONITOR.md#api-for-user-programs-trap-15) |
 | [monitor/test/](monitor/test/) | board emulator (Musashi core, with 68681 and SST39SF020A models) and test scripts | [test/README.md](monitor/test/README.md) |
 | [flashboot/](flashboot/) | SERTEST and FLASHBOOT: program the flash in circuit from a 27128 EPROM in the SRAM socket, plus `term.py`, a terminal for odd baud rates on macOS | [flashboot/README.md](flashboot/README.md) |
-| [Basic/](Basic/) | BASIC programs (a Mandelbrot plot) | |
+| [c/](c/) | C toolchain: m68k-elf GCC and newlib-nano for programs that run in RAM under MON68K (load at $01000 with `LO`, `GO`), `mon.h` for the TRAP #15 API | [c/README.md](c/README.md) |
+| [Basic/](Basic/) | EhBASIC programs: a Mandelbrot plot, and tests and demos for the Elektor VDU card (6845) | |
 | [breadboard/](breadboard/) | test programs and logs from the earlier breadboard version | [review.md](breadboard/review.md) |
 
 ### Tools
 
 * [vasm](http://sun.hasenbraten.de/vasm/) (`vasmm68k_mot`, Motorola syntax) for all 68000 code. The Makefiles expect `/opt/homebrew/bin/vasmm68k_mot`; override with `make VASM=...`.
 * galasm 2.1 for the GALs (`make GALASM=...` to override).
+* m68k-elf GCC 16 (Homebrew) and newlib-nano for C, see [c/README.md](c/README.md).
+* KiCad 10 for the schematic and PCB.
 * A T48 programmer with `minipro` for the GALs, the EPROM and the flash (the flash needs a PLCC32 adapter).
-* Python 3 for the host scripts (`flashboot.py`, `term.py`, `bin2srec.py`).
+* Python 3 for the host scripts (`flashboot.py`, `term.py`, `bin2srec.py`, `mkforth.py`, `srec28.py`).
 
 ### Quick start
 
