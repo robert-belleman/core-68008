@@ -13,6 +13,8 @@
 # GAL3 busdbg.pld  bus PHI1/PHI2/R/W, RAM.RW, BERR latch, debug outputs
 # decode_boot.pld  TEMPORARY GAL1 for flashboot/ (27128 EPROM in the SRAM
 #                   socket): make prog-decode_boot, later make prog-decode
+# bridge_hs.pld    GAL2 noise-killer variant for the Elektor VDU card (6845 HS
+#                   to bus RDY): make prog-bridge_hs, undo with make prog-bridge
 #
 # Override the tools on the command line, e.g.  make GALASM=galasm DEVICE=ATF22V10C
 
@@ -21,7 +23,7 @@ MINIPRO ?= minipro
 # check the exact name with:  minipro -L ATF22V10
 DEVICE  ?= ATF22V10CQZ
 
-GALS = decode bridge busdbg decode_boot
+GALS = decode bridge busdbg decode_boot bridge_hs
 JED  = $(GALS:=.jed)
 
 all: $(JED)
