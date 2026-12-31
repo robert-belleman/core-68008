@@ -30,6 +30,7 @@
  *   @nmi            pulse the level-7 NMI
  *   @break          send a BREAK condition
  *   @run N          run N clocks with no input
+ *   @fdloop 0|1     link WDA to RDA (loopback, the drive unplugged: no disk)
  *   @reset          hardware reset (PORST)
  *   @dump A N       print N bytes of memory at A (host side)
  *   @fast           feed characters as fast as the FIFO allows (no baud timing)
@@ -42,6 +43,15 @@
  *   @save FILE      write the 256K flash contents to FILE
  *   @stuck A M      flash byte A keeps bits M at 1 (program fails); M=0 clears
  *   @flashlog       print every flash program/erase command
+ *   @fdrpm N        floppy drive speed in rpm (default 300)
+ *   @fdwp 0|1       write protect     @fddisk 0|1  disk in the drive
+ *   @fdsel N        the drive answers select line N (0 = SEL1, default)
+ *   @fdcard 0|1     floppy card present (default 1)
+ *   @fdslow N       bit cells N times shorter (a CPU N times slower)
+ *   @fdhead T       put the head on track T     @fdstat  show head/steps
+ *   @fdlog 1|2      1: report receiver overruns, 2: status reads with errors (PC)
+ *   @fdflip T C N   flip N bit cells on track T from cell C (11 apart)
+ *   @fdnoise T      fill track T with random bits (unformatted)
  *   # ...           comment
  */
 #include <stdio.h>
@@ -213,6 +223,140 @@ static void flash_write(unsigned ca, uint8_t v) {
     }
 }
 
+
+/* ---- Elektor Junior floppy-disk card (6821 PIA + 6850 ACIA) at Junior $C000 ----
+ * Rob's PCB: A2 selects the ACIA (A2=1) or the PIA; A5 must be 0; A3, A4,
+ * A6, A7 are not decoded. One 5.25" drive on select line fd_sel (0 = SEL1).
+ * The disk is modelled as bit cells at 125 kbit/s (64 CPU clocks per cell
+ * at 8 MHz, or fewer with @fdslow to stand for a slower CPU). Writing stores
+ * the TxD level (start bit, 8 data bits LSB first, even parity, stop bit:
+ * ACIA control $58) into the cells under the head while the write gate is
+ * on; reading feeds the cells to an ACIA receiver in /1 mode, which (like
+ * the data separator) only gets clock pulses while a drive is selected.
+ * Unwritten cells hold random bits (an unformatted disk).
+ */
+#define FD_NTRK 82
+#define FD_MAXCELLS 30000
+static uint8_t fd_bits[2 * FD_NTRK][FD_MAXCELLS];   /* side 1 at FD_NTRK..: PB4 high (Rob's mod) */
+static int fd_card = 1, fd_disk_in = 1, fd_wp = 0, fd_sel = 0, fd_head = 7, fd_rpm = 300;
+static unsigned fd_cells = 25000, fd_bitclk = 64, fd_idxcells = 400;   /* 3.2 ms index pulse */
+static uint8_t pia_cra, pia_crb, pia_ora = 0, pia_orb = 0, pia_ddra, pia_ddrb;
+static uint8_t ac_cr = 3, ac_tdr, ac_tdr_full, ac_rdr, ac_rdrf, ac_ovrn, ac_pe, ac_fe;
+static uint16_t ac_tsr; static int ac_tbits;           /* transmit shift register, bits left */
+static int ac_rstate = -1; static uint16_t ac_rsr;     /* -1 idle, else bits received */
+static unsigned long long fd_cell_abs, fd_laststep, fd_steps, fd_cellswritten, fd_stepwarn;
+static int fd_lastpb3 = 1, fd_warned_mode, fd_log, fd_loop;   /* fd_loop: WDA linked to RDA */
+static void fd_setrpm(int rpm) { fd_rpm = rpm; fd_cells = 125000u * 60u / rpm; if (fd_cells > FD_MAXCELLS) fd_cells = FD_MAXCELLS; }
+static uint8_t pa_out(void) { return (pia_ora & pia_ddra) | (~pia_ddra & 0xff); }   /* undriven: pulled up */
+static uint8_t pb_out(void) { return (pia_orb & pia_ddrb) | (~pia_ddrb & 0xff); }
+static int fd_selected(void) {
+    uint8_t pb = pb_out(); if (pb & 0x80) return 0;                 /* head load off: 74LS138 disabled */
+    int y = ((pb >> 5) & 1) * 2 + ((pa_out() >> 6) & 1);           /* B = PB5, A = PA6 */
+    return 3 - y == fd_sel;                                          /* Y3 = SEL1 ... Y0 = SEL4 */
+}
+static void fd_init(void) {
+    srand(12345);
+    for (int t = 0; t < 2 * FD_NTRK; t++) for (int c = 0; c < FD_MAXCELLS; c++) fd_bits[t][c] = rand() & 1;
+}
+static void fd_cell(void) {
+    unsigned pos = fd_cell_abs % fd_cells;
+    int sel = fd_selected() && fd_disk_in;
+    /* transmitter */
+    int txbit = 1;
+    if ((ac_cr & 3) != 3) {
+        if (ac_tbits == 0 && ac_tdr_full) {
+            uint8_t d = ac_tdr, par = 0; for (int i = 0; i < 8; i++) par ^= (d >> i) & 1;
+            ac_tsr = (uint16_t)(0 | (d << 1) | (par << 9) | (1 << 10)); ac_tbits = 11; ac_tdr_full = 0;
+        }
+        if (ac_tbits) { txbit = ac_tsr & 1; ac_tsr >>= 1; ac_tbits--; }
+    }
+    int writing = sel && !(pb_out() & 1) && !fd_wp;
+    int ft = fd_head + ((pb_out() >> 4) & 1) * FD_NTRK;
+    if (writing) { fd_bits[ft][pos] = txbit; fd_cellswritten++; }
+    /* receiver: the data separator gives a clock only with read pulses */
+    if ((fd_loop || (sel && !writing)) && (ac_cr & 3) != 3) {
+        int b = fd_loop ? txbit : fd_bits[ft][pos];
+        if (ac_rstate < 0) { if (!b) { ac_rstate = 0; ac_rsr = 0; } }
+        else {
+            ac_rsr |= (uint16_t)b << ac_rstate; ac_rstate++;
+            if (ac_rstate == 10) {                                   /* 8 data, parity, stop */
+                uint8_t d = ac_rsr & 0xff, par = 0; for (int i = 0; i < 8; i++) par ^= (d >> i) & 1;
+                if (ac_rdrf) { ac_ovrn = 1; if (fd_log == 1) fprintf(stderr, "[fd: overrun at cell %u, PC=%05X]\n", pos, m68k_get_reg(NULL, M68K_REG_PC) & 0xfffff); }
+                else { ac_rdr = d; ac_rdrf = 1; ac_pe = par != ((ac_rsr >> 8) & 1); ac_fe = !((ac_rsr >> 9) & 1); }
+                ac_rstate = -1;
+            }
+        }
+    }
+    fd_cell_abs++;
+}
+static unsigned long long fd_base_clk, fd_base_cell;   /* time base, moved when @fdslow changes */
+
+static void fd_sync(void) {
+    unsigned long long target = fd_base_cell + (now_exact() - fd_base_clk) / fd_bitclk;
+    while (fd_cell_abs < target) fd_cell();
+}
+static void fd_setslow(int n) {
+    fd_sync(); fd_base_clk = now_exact(); fd_base_cell = fd_cell_abs;
+    fd_bitclk = n > 0 ? 64 / n : 64;
+}
+static uint8_t fd_pa_in(void) {
+    int sel = fd_selected();
+    unsigned pos = fd_cell_abs % fd_cells;
+    uint8_t v = 0xff & ~0x11;                                        /* PA0, PA4 tied to GND */
+    if (sel && fd_head == 0) v &= ~0x02;
+    if (sel && fd_disk_in && fd_wp) v &= ~0x20;
+    if (sel && fd_disk_in && pos < fd_idxcells) v &= ~0x80;
+    return (v & ~pia_ddra) | (pia_ora & pia_ddra);
+}
+static void fd_pb_changed(void) {
+    int pb3 = (pb_out() >> 3) & 1;
+    if (pb3 && !fd_lastpb3 && fd_selected()) {                       /* end of a step pulse */
+        unsigned long long t = now_exact();
+        if (fd_steps && t - fd_laststep < 3 * 8000) { if (fd_stepwarn++ < 5) fprintf(stderr, "[fd: steps %.1f ms apart: too fast, ignored]\n", (t - fd_laststep) / 8000.0); }
+        else {
+            if (!((pb_out() >> 2) & 1)) { if (fd_head < FD_NTRK - 1) fd_head++; }
+            else if (fd_head > 0) fd_head--;
+            fd_steps++;
+        }
+        fd_laststep = t;
+    }
+    fd_lastpb3 = pb3;
+}
+static uint8_t fd_read(unsigned o) {
+    fd_sync();
+    if (o & 0x20) return 0xff;
+    if (o & 4) {
+        if (o & 1) { uint8_t v = ac_rdr; ac_rdrf = 0; ac_ovrn = 0; return v; }
+        if ((ac_cr & 3) == 3) return 0;
+        if (fd_log == 2 && ac_rdrf && (ac_fe || ac_ovrn || ac_pe)) fprintf(stderr, "[st fe%d ov%d pe%d rdr=%02X PC=%05X cell %llu]\n", ac_fe, ac_ovrn, ac_pe, ac_rdr, m68k_get_reg(NULL, M68K_REG_PC) & 0xfffff, fd_cell_abs % fd_cells);
+        return (ac_rdrf ? 1 : 0) | (ac_tdr_full ? 0 : 2) | (ac_fe ? 0x10 : 0) | (ac_ovrn ? 0x20 : 0) | (ac_pe ? 0x40 : 0);
+    }
+    switch (o & 3) {
+    case 0: return (pia_cra & 4) ? fd_pa_in() : pia_ddra;
+    case 1: return pia_cra & 0x3f;
+    case 2: return (pia_crb & 4) ? pb_out() : pia_ddrb;
+    default: return pia_crb & 0x3f;
+    }
+}
+static void fd_write(unsigned o, uint8_t v) {
+    fd_sync();
+    if (o & 0x20) return;
+    if (o & 4) {
+        if (o & 1) { if ((ac_cr & 3) != 3) { ac_tdr = v; ac_tdr_full = 1; } return; }
+        ac_cr = v;
+        if ((v & 3) == 3) { ac_tdr_full = 0; ac_tbits = 0; ac_rdrf = ac_ovrn = ac_pe = ac_fe = 0; ac_rstate = -1; }
+        else if (v != 0x58 && !fd_warned_mode++) fprintf(stderr, "[fd: ACIA control $%02X, the model only knows $58]\n", v);
+        return;
+    }
+    switch (o & 3) {
+    case 0: if (pia_cra & 4) pia_ora = v; else pia_ddra = v; break;
+    case 1: pia_cra = v & 0x3f; break;
+    case 2: if (pia_crb & 4) pia_orb = v; else pia_ddrb = v; fd_pb_changed(); break;
+    default: pia_crb = v & 0x3f; break;
+    }
+}
+static void fd_reset(void) { pia_cra = pia_crb = pia_ora = pia_orb = pia_ddra = pia_ddrb = 0; ac_cr = 3; ac_tdr_full = 0; ac_tbits = 0; ac_rdrf = 0; ac_rstate = -1; fd_lastpb3 = 1; }
+
 /* ---- bus ---- */
 static void raise_berr(unsigned a, int write) {
     emu_berr_flag = 1;
@@ -225,7 +369,9 @@ static unsigned rd8(unsigned a) {
     a &= 0xfffff;
     if (a < 0x80000) return overlay ? rom[a & 0x3ffff] : ram[a];
     if (a < 0xc0000) { overlay = 0; return flash_read(a & 0x3ffff); }
-    if (a < 0xd0000) return (a - 0xc0000) < 0x800 ? win[a - 0xc0000] : 0xff;
+    if (a < 0xd0000) { extra += 8;                         /* ~1 us: bridge waits for PHI2 */
+        if (fd_card && (a & 0xfff00) == 0xcc000) return fd_read(a & 0xff);
+        return (a - 0xc0000) < 0x800 ? win[a - 0xc0000] : 0xff; }
     if (a < 0xf0000) raise_berr(a, 0);
     return duart_read(a & 15);
 }
@@ -233,7 +379,9 @@ static void wr8(unsigned a, unsigned v) {
     a &= 0xfffff; v &= 0xff;
     if (a < 0x80000) { ram[a] = v; if (trk_max >= 0 && (a == trk_h || a == trk_t)) { int f = (uint8_t)(ram[trk_h] - ram[trk_t]); if (f > trk_max) trk_max = f; } return; }
     if (a < 0xc0000) { overlay = 0; flash_write(a & 0x3ffff, v); return; }
-    if (a < 0xd0000) { if ((a - 0xc0000) < 0x800) win[a - 0xc0000] = v; return; }
+    if (a < 0xd0000) { extra += 8;
+        if (fd_card && (a & 0xfff00) == 0xcc000) { fd_write(a & 0xff, v); return; }
+        if ((a - 0xc0000) < 0x800) win[a - 0xc0000] = v; return; }
     if (a < 0xf0000) raise_berr(a, 1);
     duart_write(a & 15, v);
 }
@@ -252,7 +400,7 @@ int emu_int_ack(int level) {
     if (level == 5) { if (duart_isr() & imr) return ivr; return M68K_INT_ACK_SPURIOUS; }
     return M68K_INT_ACK_AUTOVECTOR;
 }
-void emu_reset_instr(void) { duart_reset(); update_irq(); fprintf(stderr, "[RESET instruction: 68681 reset]\n"); }
+void emu_reset_instr(void) { duart_reset(); fd_reset(); update_irq(); fprintf(stderr, "[RESET instruction: 68681 reset]\n"); }
 
 static unsigned long long instr_count;
 static int trace_pc = 0;
@@ -301,7 +449,7 @@ static int wait_for(const char *s, unsigned long long maxclk) {
 }
 static void drain_feed(void) { while (feed_pos < feed_len && !halted) run(2000); feed_len = feed_pos = 0; }
 
-static void hw_reset(void) { overlay = 1; duart_reset(); flash_reset(); halted = 0; m68k_pulse_reset(); }
+static void hw_reset(void) { overlay = 1; duart_reset(); flash_reset(); fd_reset(); halted = 0; m68k_pulse_reset(); }
 
 
 /* ---- interactive terminal mode (-i) ---- */
@@ -376,6 +524,7 @@ int main(int argc, char **argv) {
     memset(rom, 0xff, sizeof rom); fread(rom, 1, sizeof rom, f); fclose(f);
     for (size_t i = 0; i < sizeof ram; i++) ram[i] = (uint8_t)(i * 7 + 0x5a); /* garbage at power-up */
     m68k_init(); m68k_set_cpu_type(M68K_CPU_TYPE_68000);
+    fd_init();
     hw_reset();
     if (inter_mode) return interactive(inter_full);
     FILE *sf = script ? fopen(script, "r") : stdin;
@@ -410,6 +559,18 @@ int main(int argc, char **argv) {
             else if (!strcmp(line, "@save")) { FILE *x = fopen(arg, "wb"); if (!x) { perror(arg); continue; } fwrite(rom, 1, sizeof rom, x); fclose(x); }
             else if (!strcmp(line, "@stuck")) { unsigned a, m; if (sscanf(arg, "%x %x", &a, &m) == 2) { fl_stuck_addr = m ? (a & 0x3ffff) : 0xffffffff; fl_stuck_mask = m; } }
             else if (!strcmp(line, "@flashlog")) fl_log = 1;
+            else if (!strcmp(line, "@fdrpm")) fd_setrpm(atoi(arg));
+            else if (!strcmp(line, "@fdwp")) fd_wp = atoi(arg);
+            else if (!strcmp(line, "@fdsel")) fd_sel = atoi(arg);
+            else if (!strcmp(line, "@fddisk")) fd_disk_in = atoi(arg);
+            else if (!strcmp(line, "@fdcard")) fd_card = atoi(arg);
+            else if (!strcmp(line, "@fdslow")) fd_setslow(atoi(arg));
+            else if (!strcmp(line, "@fdlog")) fd_log = atoi(arg);
+            else if (!strcmp(line, "@fdloop")) { fd_loop = atoi(arg); if (fd_loop) fd_disk_in = 0; }
+            else if (!strcmp(line, "@fdhead")) fd_head = atoi(arg);
+            else if (!strcmp(line, "@fdflip")) { unsigned t, c, n; if (sscanf(arg, "%u %u %u", &t, &c, &n) == 3) for (unsigned i = 0; i < n; i++) fd_bits[t][(c + i * 11) % fd_cells] ^= 1; }
+            else if (!strcmp(line, "@fdnoise")) { unsigned t = atoi(arg); for (unsigned c = 0; c < FD_MAXCELLS; c++) fd_bits[t][c] = rand() & 1; }
+            else if (!strcmp(line, "@fdstat")) fprintf(stderr, "[fd: head on track %d, %llu steps, %llu cells written]\n", fd_head, fd_steps, fd_cellswritten);
             else if (!strcmp(line, "@dump")) { unsigned a, n; sscanf(arg, "%x %x", &a, &n); fprintf(stderr, "[dump %05X:", a); for (unsigned i = 0; i < n; i++) fprintf(stderr, " %02X", peek8(a + i)); fprintf(stderr, "]\n"); }
             continue;
         }

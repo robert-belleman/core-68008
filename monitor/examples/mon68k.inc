@@ -22,6 +22,10 @@ MON_LED         equ     12              ; D1 bit 0 = user LED D5 (68681 OP6)
 MON_DISASM      equ     13              ; A0 = address, A1 = 64-byte buffer -> D0 = length in bytes
 MON_INFO        equ     14              ; -> A0 = info block, D0 = version
 MON_GETCNB      equ     15              ; -> D0 = character, or -1 if none waiting
+MON_FDSAVE      equ     16              ; A0 = start, A1 = end (incl.), D1.W = track, D2 -> 8-char name or 0
+                                        ; -> D0 = 0 or error code
+MON_FDLOAD      equ     17              ; D1.W = track, A0 = dest (-1: own), A1 = last byte allowed (0: RAM end)
+                                        ; -> D0 = 0/error, D1 = length, D2 = saved-from address, A0 = loaded at
 
 ; MONCALL fn : call a monitor function (D0 is overwritten with the result)
 MONCALL         macro

@@ -75,6 +75,7 @@ exc_entry:
                 move.l  a0,r_usp
                 lea     MON_STACK_TOP,sp        ; from here on: the monitor's own stack
                 st      v_inmon
+                clr.l   v_fdapisp               ; a floppy API call can't be resumed
                 tst.b   v_stepmode              ; T was set by the monitor: give the
                 beq    .nt                     ; user back their own T bit
                 andi.w  #$7FFF,r_sr
@@ -150,10 +151,16 @@ mon_fault:
 nmi_handler:
                 tst.b   v_inmon
                 bne    .flag
-                cmpi.l  #ROM_BASE,2(sp)
+                cmpi.l  #CODE_BASE,2(sp)
+                blo    .user
+                cmpi.l  #MON_CODE_TOP,2(sp)
+                blo    .flag
+                ifd     RAMBUILD
+                cmpi.l  #BASIC_ROM,2(sp)
                 blo    .user
                 cmpi.l  #FORTH_ROM,2(sp)
                 blo    .flag
+                endif
 .user           move.w  #V_NMI,-(sp)
                 bra     exc_entry
 .flag           st      v_abort

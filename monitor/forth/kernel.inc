@@ -1345,6 +1345,71 @@ f_LED:
 
 	even
 	dc.l	n_LED
+n_lp_SAVE_rp:	dc.b	6,40,83,65,86,69,41	; (SAVE)
+	even
+f_lp_SAVE_rp:
+        move.l  (a6)+,d1
+        move.l  U_CP(a4),d0
+        addq.l  #1,d0
+        andi.w  #$FFFE,d0
+        movea.l d0,a1
+        move.l  #DICT_MAGIC,(a1)
+        move.l  U_CONTEXT(a4),4(a1)
+        move.l  U_LAST(a4),8(a1)
+        move.l  U_CP(a4),12(a1)
+        lea     15(a1),a1               ; last byte
+        lea     O_DICT(a4),a0
+        lea     .nm(pc),a2
+        move.l  a2,d2
+        moveq   #API_FDSAVE,d0
+        trap    #15
+        move.l  d0,-(a6)
+        NXT
+.nm     dc.b    "FORTH   "
+
+	even
+	dc.l	n_lp_SAVE_rp
+n_lp_LOAD_rp:	dc.b	6,40,76,79,65,68,41	; (LOAD)
+	even
+f_lp_LOAD_rp:
+        move.l  (a6)+,d1
+        lea     O_DICT(a4),a0
+        movea.l U_TOP(a4),a1
+        subq.l  #1,a1
+        moveq   #API_FDLOAD,d0
+        trap    #15
+        tst.l   d0
+        bne   .bad
+        moveq   #-20,d0
+        cmpa.l  d2,a0                   ; saved from this O_DICT?
+        bne   .bad
+        cmpi.l  #16,d1
+        blo   .bad
+        lea     -16(a0,d1.l),a1         ; the trailer
+        move.l  a1,d3
+        btst    #0,d3
+        bne   .bad
+        cmpi.l  #DICT_MAGIC,(a1)
+        bne   .bad
+        move.l  12(a1),d3               ; CP
+        cmp.l   a1,d3
+        bhi   .bad
+        cmp.l   a0,d3
+        blo   .bad
+        move.l  4(a1),U_CONTEXT(a4)
+        move.l  8(a1),U_LAST(a4)
+        move.l  d3,U_CP(a4)
+        clr.l   -(a6)
+        NXT
+.bad    move.l  #FORTH_LAST,U_CONTEXT(a4)
+        move.l  #FORTH_LAST,U_LAST(a4)
+        lea     O_DICT(a4),a0
+        move.l  a0,U_CP(a4)
+        move.l  d0,-(a6)
+        NXT
+
+	even
+	dc.l	n_lp_LOAD_rp
 n_COLD:	dc.b	4,67,79,76,68	; COLD
 	even
 f_COLD:
@@ -2562,17 +2627,44 @@ L46:
 
 	even
 	dc.l	n_FORGET
+n_SAVE:	dc.b	4,83,65,86,69	; SAVE
+	even
+f_SAVE:
+	jsr	(doLIST).l
+	dc.l	f_CR,f_lp_SAVE_rp,f_abort_quote_bar
+	dc.b	10,100,105,115,107,32,101,114,114,111,114
+	even
+	dc.l	f_EXIT
+
+	even
+	dc.l	n_SAVE
+n_LOAD:	dc.b	4,76,79,65,68	; LOAD
+	even
+f_LOAD:
+	jsr	(doLIST).l
+	dc.l	f_CR,f_lp_LOAD_rp,f_q_DUP,f_q_branch,L47,f_doLIT
+	dc.l	-20,f_eq,f_abort_quote_bar
+	dc.b	40,110,111,116,32,97,32,100,105,99,116,105,111,110,97,114,121,32,115,97,118,101,100,32,102,114,111,109,32,116,104,105,115,32,97,100,100,114,101,115,115
+	even
+	dc.l	f_doLIT,1,f_abort_quote_bar
+	dc.b	10,100,105,115,107,32,101,114,114,111,114
+	even
+L47:
+	dc.l	f_EXIT
+
+	even
+	dc.l	n_LOAD
 n_dot_S:	dc.b	2,46,83	; .S
 	even
 f_dot_S:
 	jsr	(doLIST).l
-	dc.l	f_CR,f_DEPTH,f_q_DUP,f_q_branch,L47,f_1_minus
-	dc.l	f_doLIT,0,f_SWAP,f_lp_do_rp,L48
-L49:
+	dc.l	f_CR,f_DEPTH,f_q_DUP,f_q_branch,L48,f_1_minus
+	dc.l	f_doLIT,0,f_SWAP,f_lp_do_rp,L49
+L50:
 	dc.l	f_I,f_PICK,f_dot,f_doLIT,-1,f_lp_plus_loop_rp
-	dc.l	L49
+	dc.l	L50
+L49:
 L48:
-L47:
 	dc.l	f_dot_quote_bar
 	dc.b	4,32,60,115,112
 	even
@@ -2585,28 +2677,28 @@ n_WORDS:	dc.b	5,87,79,82,68,83	; WORDS
 f_WORDS:
 	jsr	(doLIST).l
 	dc.l	f_CR,f_doLIT,0,f_CONTEXT,f_fetch
-L50:
-	dc.l	f_q_DUP,f_q_branch,L51,f_DUP,f_C_fetch,f_doLIT
+L51:
+	dc.l	f_q_DUP,f_q_branch,L52,f_DUP,f_C_fetch,f_doLIT
 	dc.l	31,f_AND,f_ROT,f_plus,f_1_plus,f_DUP
-	dc.l	f_doLIT,72,f_gt,f_q_branch,L52,f_CR
+	dc.l	f_doLIT,72,f_gt,f_q_branch,L53,f_CR
 	dc.l	f_DROP,f_DUP,f_C_fetch,f_doLIT,31,f_AND
 	dc.l	f_1_plus
-L52:
-	dc.l	f_SWAP,f_DUP,f_dot_ID,f_SPACE,f_CELL_minus,f_fetch
-	dc.l	f_NUF_q,f_q_branch,L53,f_DROP,f_doLIT,0
 L53:
-	dc.l	f_branch,L50
-L51:
+	dc.l	f_SWAP,f_DUP,f_dot_ID,f_SPACE,f_CELL_minus,f_fetch
+	dc.l	f_NUF_q,f_q_branch,L54,f_DROP,f_doLIT,0
+L54:
+	dc.l	f_branch,L51
+L52:
 	dc.l	f_DROP,f_EXIT
 
 	even
 f_dot_HEX:
 	jsr	(doLIST).l
 	dc.l	f_gt_R,f_lt_num,f_R_gt,f_doLIT,0,f_lp_q_do_rp
-	dc.l	L54
+	dc.l	L55
+L56:
+	dc.l	f_num,f_lp_loop_rp,L56
 L55:
-	dc.l	f_num,f_lp_loop_rp,L55
-L54:
 	dc.l	f_num_gt,f_TYPE,f_EXIT
 
 	even
@@ -2617,30 +2709,30 @@ f_DUMP:
 	jsr	(doLIST).l
 	dc.l	f_BASE,f_fetch,f_gt_R,f_HEX,f_OVER,f_plus
 	dc.l	f_SWAP
-L56:
-	dc.l	f_2DUP,f_U_gt,f_q_branch,L57,f_CR,f_DUP
+L57:
+	dc.l	f_2DUP,f_U_gt,f_q_branch,L58,f_CR,f_DUP
 	dc.l	f_doLIT,5,f_dot_HEX,f_dot_quote_bar
 	dc.b	1,58
 	even
-	dc.l	f_doLIT,16,f_doLIT,0,f_lp_do_rp,L58
-L59:
+	dc.l	f_doLIT,16,f_doLIT,0,f_lp_do_rp,L59
+L60:
 	dc.l	f_SPACE,f_DUP,f_I,f_plus,f_C_fetch,f_doLIT
-	dc.l	2,f_dot_HEX,f_lp_loop_rp,L59
-L58:
+	dc.l	2,f_dot_HEX,f_lp_loop_rp,L60
+L59:
 	dc.l	f_doLIT,2,f_SPACES,f_doLIT,16,f_doLIT
-	dc.l	0,f_lp_do_rp,L60
-L61:
+	dc.l	0,f_lp_do_rp,L61
+L62:
 	dc.l	f_DUP,f_I,f_plus,f_C_fetch,f_DUP,f_doLIT
 	dc.l	32,f_doLIT,127,f_WITHIN,f_0_eq,f_q_branch
-	dc.l	L62,f_DROP,f_doLIT,46
-L62:
-	dc.l	f_EMIT,f_lp_loop_rp,L61
-L60:
-	dc.l	f_doLIT,16,f_plus,f_NUF_q,f_q_branch,L63
-	dc.l	f_NIP,f_DUP
+	dc.l	L63,f_DROP,f_doLIT,46
 L63:
-	dc.l	f_branch,L56
-L57:
+	dc.l	f_EMIT,f_lp_loop_rp,L62
+L61:
+	dc.l	f_doLIT,16,f_plus,f_NUF_q,f_q_branch,L64
+	dc.l	f_NIP,f_DUP
+L64:
+	dc.l	f_branch,L57
+L58:
 	dc.l	f_2DROP,f_R_gt,f_BASE,f_store,f_EXIT
 
 	even
@@ -2650,47 +2742,47 @@ n_SEE:	dc.b	3,83,69,69	; SEE
 f_SEE:
 	jsr	(doLIST).l
 	dc.l	f_tick,f_DUP,f_doLIT,2,f_plus,f_fetch
-	dc.l	f_doLIT,doLIST,f_eq,f_0_eq,f_q_branch,L64
+	dc.l	f_doLIT,doLIST,f_eq,f_0_eq,f_q_branch,L65
 	dc.l	f_DROP,f_dot_quote_bar
 	dc.b	23,32,110,111,116,32,97,32,99,111,108,111,110,32,100,101,102,105,110,105,116,105,111,110
 	even
 	dc.l	f_EXIT
-L64:
+L65:
 	dc.l	f_CR,f_dot_quote_bar
 	dc.b	2,58,32
 	even
-	dc.l	f_DUP,f_gt_NAME,f_q_DUP,f_q_branch,L65,f_dot_ID
-L65:
-	dc.l	f_doLIT,6,f_plus
+	dc.l	f_DUP,f_gt_NAME,f_q_DUP,f_q_branch,L66,f_dot_ID
 L66:
+	dc.l	f_doLIT,6,f_plus
+L67:
 	dc.l	f_DUP,f_fetch,f_DUP,f_doLIT,f_EXIT,f_eq
-	dc.l	f_0_eq,f_q_branch,L67,f_SPACE,f_DUP,f_gt_NAME
-	dc.l	f_q_DUP,f_q_branch,L68,f_dot_ID,f_branch,L69
-L68:
-	dc.l	f_DUP,f_U_dot
+	dc.l	f_0_eq,f_q_branch,L68,f_SPACE,f_DUP,f_gt_NAME
+	dc.l	f_q_DUP,f_q_branch,L69,f_dot_ID,f_branch,L70
 L69:
+	dc.l	f_DUP,f_U_dot
+L70:
 	dc.l	f_DUP,f_doLIT,f_doLIT,f_eq,f_OVER,f_doLIT
 	dc.l	f_branch,f_eq,f_OR,f_OVER,f_doLIT,f_q_branch
 	dc.l	f_eq,f_OR,f_OVER,f_doLIT,f_lp_next_rp,f_eq
 	dc.l	f_OR,f_OVER,f_doLIT,f_lp_do_rp,f_eq,f_OR
 	dc.l	f_OVER,f_doLIT,f_lp_q_do_rp,f_eq,f_OR,f_OVER
 	dc.l	f_doLIT,f_lp_loop_rp,f_eq,f_OR,f_OVER,f_doLIT
-	dc.l	f_lp_plus_loop_rp,f_eq,f_OR,f_q_branch,L70,f_DROP
-	dc.l	f_CELL_plus,f_DUP,f_fetch,f_U_dot,f_branch,L71
-L70:
+	dc.l	f_lp_plus_loop_rp,f_eq,f_OR,f_q_branch,L71,f_DROP
+	dc.l	f_CELL_plus,f_DUP,f_fetch,f_U_dot,f_branch,L72
+L71:
 	dc.l	f_DUP,f_doLIT,f_dot_quote_bar,f_eq,f_OVER,f_doLIT
 	dc.l	f_S_quote_bar,f_eq,f_OR,f_OVER,f_doLIT,f_str_quote_bar
 	dc.l	f_eq,f_OR,f_OVER,f_doLIT,f_abort_quote_bar,f_eq
-	dc.l	f_OR,f_q_branch,L72,f_DROP,f_CELL_plus,f_DUP
+	dc.l	f_OR,f_q_branch,L73,f_DROP,f_CELL_plus,f_DUP
 	dc.l	f_COUNT,f_SPACE,f_doLIT,34,f_EMIT,f_TYPE
 	dc.l	f_doLIT,34,f_EMIT,f_COUNT,f_plus,f_ALIGNED
-	dc.l	f_CELL_minus,f_branch,L73
-L72:
-	dc.l	f_DROP
+	dc.l	f_CELL_minus,f_branch,L74
 L73:
-L71:
-	dc.l	f_CELL_plus,f_branch,L66
-L67:
+	dc.l	f_DROP
+L74:
+L72:
+	dc.l	f_CELL_plus,f_branch,L67
+L68:
 	dc.l	f_2DROP,f_dot_quote_bar
 	dc.b	2,32,59
 	even

@@ -1,0 +1,208 @@
+[LED OP6=0 OP7=1]
+
+
+MON68K 1.0 for core68008 (MC68008, 8 MHz). Type HE for help.
+RAM $00000-$7FFFF  ROM $80000-$BFFFF  Junior bus $C0000-$CFFFF  68681 $F0000
+> DK
+Drive 0 (SEL1): 304 rpm (196.8 ms per turn), index pulse 3.3 ms
+Track 0 found after 7 step(s) out. Write-protected: no. Port A $EC
+> BA
+[LED OP6=0 OP7=0]
+
+518676 Bytes free
+
+Enhanced 68k BASIC Version 3.54 for MON68K. BYE returns to the monitor.
+
+Ready
+
+[timeout after 'BA']
+10 PRINT "HELLO FROM DISK"
+20 FOR I=1 TO 3:PRINT I*I:NEXT
+SAVE 20,"SQUARES"
+Drive 0 (SEL1): 304 rpm (196.8 ms per turn), 2048 bytes per track
+Saving $015EC-$01625 (58 bytes), tracks 20-20, name SQUARES
+20
+Saved and verified.
+
+Ready
+NEW
+
+Ready
+LIST
+
+
+Ready
+LOAD 20
+Loading $015EC-$01625 (58 bytes), tracks 20-20, name SQUARES
+20
+Loaded.
+
+Ready
+LIST
+
+10 PRINT "HELLO FROM DISK"
+20 FOR I=1 TO 3:PRINT I*I:NEXT
+
+Ready
+RUN
+HELLO FROM DISK
+ 1
+ 4
+ 9
+
+Ready
+30 PRINT "THREE LINES"
+SAVE 25
+Drive 0 (SEL1): 304 rpm (196.9 ms per turn), 2048 bytes per track
+Saving $015EC-$0163D (82 bytes), tracks 25-25, name BASIC
+25
+Saved and verified.
+
+Ready
+LOAD 0
+
+Error: track 0: no data found (blank track or unreadable)
+
+Disk Error
+Ready
+SAVE 40
+Drive 0 (SEL1): 304 rpm (196.8 ms per turn), 2048 bytes per track
+
+Error: the disk is write-protected
+
+Disk Error
+Ready
+SAVE 200
+
+Error: track is 0-159 (80-159: side 1)
+
+Disk Error
+Ready
+LIST
+
+10 PRINT "HELLO FROM DISK"
+20 FOR I=1 TO 3:PRINT I*I:NEXT
+30 PRINT "THREE LINES"
+
+Ready
+BYE
+[LED OP6=0 OP7=1]
+Back in the monitor. BW (or GO) returns to BASIC.
+> MF 2000 20FF 5A
+> DS 2000 20FF 45 JUNK
+Drive 0 (SEL1): 304 rpm (196.8 ms per turn), 2048 bytes per track
+Saving $02000-$020FF (256 bytes), tracks 45-45, name JUNK
+45
+Saved and verified.
+> BW
+[LED OP6=0 OP7=0]
+
+Ready
+
+[timeout after 'BW']
+LOAD 45
+Loading $015EC-$016EB (256 bytes), tracks 45-45, name JUNK
+45
+Loaded.
+
+Disk Error
+Ready
+LIST
+
+
+Ready
+LOAD 25
+Loading $015EC-$0163D (82 bytes), tracks 25-25, name BASIC
+25
+Loaded.
+
+Ready
+RUN
+HELLO FROM DISK
+ 1
+ 4
+ 9
+THREE LINES
+
+Ready
+BYE
+[LED OP6=0 OP7=1]
+Back in the monitor. BW (or GO) returns to BASIC.
+> DD 18 46
+Tracks  Start  End    Bytes   Name
+20-20   015EC  01625       58 SQUARES
+25-25   015EC  0163D       82 BASIC
+45-45   02000  020FF      256 JUNK
+3 file(s)
+> FO
+[LED OP6=0 OP7=0]
+
+eForth 1.0 for MON68K (68008, 32-bit cells), 517632 bytes free
+BYE returns to the monitor; FW there comes back to this session.
+
+[timeout after 'FO']
+: GREET ." hello from disk" CR ;  VARIABLE V  1234 V ! ok
+50 SAVE
+Drive 0 (SEL1): 304 rpm (196.8 ms per turn), 2048 bytes per track
+Saving $01A00-$01A4B (76 bytes), tracks 50-50, name FORTH
+50
+Saved and verified.
+ ok
+COLD
+eForth 1.0 for MON68K (68008, 32-bit cells), 517632 bytes free
+BYE returns to the monitor; FW there comes back to this session.
+GREET GREET ?
+
+[timeout waiting for 'ok']
+50 LOAD
+Loading $01A00-$01A4B (76 bytes), tracks 50-50, name FORTH
+50
+Loaded.
+ ok
+GREET V @ .  : GREET2 GREET GREET ;  GREET2hello from disk
+ 1234hello from disk
+hello from disk
+ ok
+20 LOAD
+Loading $01A00-$01A39 (58 bytes), tracks 20-20, name SQUARES
+20
+Loaded.
+ not a dictionary saved from this address ?
+
+[timeout waiting for 'ok']
+GREET GREET ?
+
+[timeout waiting for 'ok']
+50 LOAD GREET
+Loading $01A00-$01A4B (76 bytes), tracks 50-50, name FORTH
+50
+Loaded.
+hello from disk
+ ok
+0 LOAD
+
+Error: track 0: no data found (blank track or unreadable)
+ disk error ?
+
+[timeout waiting for 'ok']
+GREET GREET ?
+
+[timeout waiting for 'ok']
+50 LOAD 60 SAVE
+Loading $01A00-$01A4B (76 bytes), tracks 50-50, name FORTH
+50^C
+ disk error ?
+
+[timeout waiting for 'ok']
+GREET GREET ?
+
+[timeout waiting for 'ok']
+BYE[LED OP6=0 OP7=1]
+
+Back in the monitor. FW (or GO) returns to eForth.
+> DD 48 62
+Tracks  Start  End    Bytes   Name
+50-50   01A00  01A4B       76 FORTH
+1 file(s)
+> 
+[end: 15377608598 clocks (1922.201 s at 8 MHz), 680641054 instructions, 0 overruns]

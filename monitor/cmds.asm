@@ -22,7 +22,12 @@ ACC_S           equ     16              ; S-record load/dump (LO, DU): real memo
 
 ;------------------------------------------------------------ command loop
 cmd_loop:
+                tst.l   v_fdapisp               ; a floppy API call failed: return
+                beq     .nofd                   ; the error to its caller
+                jmp     fd_api_bail
+.nofd
                 lea     MON_STACK_TOP,sp
+                jsr     fd_off                  ; floppy drive off if a command left it on
                 move.w  #$2400,sr
                 st      v_inmon
                 clr.l   v_recpc
@@ -214,6 +219,12 @@ cmd_so_i        equ     4
                 CMD     "FORTH",cmd_fo
                 CMD     "FW",cmd_fw
                 CMD     "FL",cmd_fl
+                CMD     "DK",cmd_dk
+                CMD     "DS",cmd_ds
+                CMD     "DL",cmd_dl
+                CMD     "DD",cmd_dd
+                CMD     "DR",cmd_dr
+                CMD     "DT",cmd_dt
                 dc.b    0                       ; end of table
                 even
 
@@ -1240,7 +1251,11 @@ cmd_call:
 cmd_ba:
                 bsr     opt_expr
                 bcc    .t
+                ifd     RAMBUILD
+                move.l  #RAM_IMAGE,d0           ; keep BASIC's strings off the RAM monitor
+                else
                 move.l  #RAM_TOP,d0
+                endif
 .t              bsr     end_args
                 btst    #0,d0
                 bne    .bad
@@ -1723,6 +1738,13 @@ help_text:
  dc.b " FL                       show the flash ID",13,10
  dc.b " FL start end dest [!]    program RAM start..end into the flash at dest",13,10
  dc.b "                          (! allows changing the monitor itself)",13,10
+ dc.b " DK [drive]               floppy: select drive 0-3, show rpm, track 0, protect",13,10
+ dc.b " DS start end track [name] floppy: save memory from track on (verified)",13,10
+ dc.b " DL track [addr]          floppy: load the file starting on track",13,10
+ dc.b " DD [first [last]]        floppy: list the files (tracks 0-159)",13,10
+ dc.b " DR track                  floppy: raw read of one turn of a track (test)",13,10
+ dc.b " DT [rounds]               floppy card loopback test (WDA linked to RDA)",13,10
+ dc.b "                          (floppy track numbers are decimal)",13,10
  dc.b "Ctrl-C or BREAK stops a running program; NMI too. Programs call the monitor",13,10
  dc.b "with TRAP #15 (D0.W = function), see MONITOR.md.",13,10
  dc.b 0

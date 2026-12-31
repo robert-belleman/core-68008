@@ -19,7 +19,11 @@
 ;=============================================================================
 
                 include "flash_defs.inc"
+                ifd     RAMBUILD
+MON_PROT_END    equ     ROM_BASE+$8000          ; (FL is off in the RAM build)
+                else
 MON_PROT_END    equ     (mon_code_end+FL_SECT-1)&~(FL_SECT-1)  ; first sector after the monitor
+                endif
 
 FLF_FORCE       equ     0                       ; fl_flags: ! given
 FLF_SELF        equ     1                       ; the job changes the monitor's sectors
@@ -37,6 +41,9 @@ fl_flags        equ     v_recbuf+82             ; (byte) FLF_ bits
 ; FL                      show the flash ID and the protected monitor range
 ; FL start end dest [!]   write RAM start..end (inclusive) to the flash at dest
 cmd_fl:
+                ifd     RAMBUILD
+                ERROR   "FL is off in the RAM test build (flash monitor.bin from the flash monitor)"
+                endif
                 bsr     at_end
                 bne     .args
                 bsr     fl_chip

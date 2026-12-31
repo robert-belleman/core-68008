@@ -17,7 +17,7 @@ MINIPRO ?= minipro
 # check the exact name with:  minipro -L SST39SF020
 DEVICE  ?= SST39SF020A@PLCC32
 
-SRC = monitor.asm util.asm serial.asm except.asm cmds.asm srec.asm api.asm disasm.asm flash.asm flash_defs.inc flash_engine.asm
+SRC = monitor.asm util.asm serial.asm except.asm cmds.asm srec.asm api.asm disasm.asm flash.asm flash_defs.inc flash_engine.asm fdisk.asm
 BASIC = basic/ehbasic.asm basic/ehbasic.inc
 FORTH = forth/eforth.asm forth/kernel.inc
 
@@ -41,6 +41,13 @@ s28: monitor.s28
 monitor.s28: monitor.bin bin2srec.py
 	python3 bin2srec.py monitor.bin 10000 > monitor.s28
 
+# RAM test build: the monitor alone at $70000, to load with LO and start with
+# GO on a running monitor (no flashing; reset returns to the flash monitor)
+ram: monitor_ram.s28
+
+monitor_ram.s28: $(SRC)
+	$(VASM) -quiet -m68000 -DRAMBUILD=1 -Fsrec -s28 -exec=cold_start -o monitor_ram.s28 -L monitor_ram.lst monitor.asm
+
 examples: examples/hello.s28 examples/apidemo.s28
 
 examples/%.s28: examples/%.asm examples/mon68k.inc
@@ -56,6 +63,6 @@ flash: monitor.bin
 	$(MINIPRO) -p "$(DEVICE)" -w monitor.bin
 
 clean:
-	rm -f monitor.bin monitor.lst monitor.s28 basic/ehbasic.bin basic/ehbasic.lst forth/eforth.bin forth/eforth.lst forth/kernel.inc examples/*.s28 examples/*.lst flashupd/flashupd.s28 flashupd/flashupd.bin flashupd/flashupd.lst
+	rm -f monitor.bin monitor.lst monitor.s28 monitor_ram.s28 monitor_ram.lst basic/ehbasic.bin basic/ehbasic.lst forth/eforth.bin forth/eforth.lst forth/kernel.inc examples/*.s28 examples/*.lst flashupd/flashupd.s28 flashupd/flashupd.bin flashupd/flashupd.lst
 
-.PHONY: all s28 examples flashupd flash clean
+.PHONY: all s28 ram examples flashupd flash clean

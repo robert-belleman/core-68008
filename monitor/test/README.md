@@ -63,3 +63,9 @@ flash/ fl1-fl4.txt FL command tests, fu1-fu3.txt FLASHUPD tests, and their
       fu1 FLASHUPD update through LO and GO, then FL works
       fu2 RAM not filled with $FF first, sum error, flash unchanged
       fu3 answer N, flash unchanged
+floppy/ fd1.txt  DK, DS, DL, DD on the emulator's model of the Elektor Junior
+      floppy-disk card (run from emu/: ./emu -r ../../monitor.bin -s
+      ../floppy/fd1.txt); fd1.out its output. Covers save+verify, load to the
+      same and another address, errors (not the first track, blank track,
+      write protect, damaged track, no room, no disk, no card), 360 rpm,
+      the CPU at half speed (@fdslow 2), drive select, Ctrl-C.

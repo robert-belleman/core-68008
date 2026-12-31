@@ -36,8 +36,11 @@ API_PUTC        equ     2
 API_ABORTCTL    equ     11
 API_LED         equ     12
 API_GETCNB      equ     15
+API_FDSAVE      equ     16              ; floppy save/load (DS/DL format)
+API_FDLOAD      equ     17
 
 FTH_MAGIC       equ     $65466874       ; 'eFth'
+DICT_MAGIC      equ     $65466463       ; 'eFdc': trailer of a saved dictionary
 
 ; user area
 U_MAGIC         equ     0               ; FTH_MAGIC: a session is here

@@ -52,11 +52,13 @@ Defining: `: ; CREATE DOES> VARIABLE CONSTANT IMMEDIATE COMPILE-ONLY ' ['] [COMP
 
 I/O and numbers: `KEY ?KEY EMIT CR SPACE SPACES TYPE . U. .R U.R ? <# # #S HOLD SIGN #> HEX DECIMAL BASE ." S" .( ( \ CHAR [CHAR] ACCEPT QUERY`
 
-Tools: `WORDS SEE DUMP .S LED BYE COLD CATCH THROW ABORT ABORT"`
+Tools: `WORDS SEE DUMP .S LED BYE COLD CATCH THROW ABORT ABORT" SAVE LOAD`
 
 Numbers: `123`, `-5`, `$FF` (hex), `#99` (decimal), `%1010` (binary), `'A'` (character), whatever `BASE` is. `.` prints signed in decimal, unsigned in other bases (eForth).
 
-Not there (yet): floating point, `VALUE`/`TO`, `MARKER`, `ENVIRONMENT?`, files and blocks (there is no storage: paste source from the terminal). `#` works on single cells, as in eForth.
+Not there (yet): floating point, `VALUE`/`TO`, `MARKER`, `ENVIRONMENT?`, files and blocks.
+
+Floppy: `track SAVE ( n -- )` writes the dictionary from $A00 above the start of eForth's RAM up to `HERE`, plus a 16-byte trailer (magic 'eFdc', CONTEXT, LAST, CP), with the monitor's FDSAVE (TRAP #15 function 16), name `FORTH`. `track LOAD ( n -- )` reads it back with FDLOAD to the same place and restores CONTEXT, LAST and HERE from the trailer. It refuses (`not a dictionary saved from this address`) a file saved from another address or without the trailer; on any error the dictionary is reset to the ROM words. `(SAVE)` and `(LOAD)` do the same and leave an error code (0 = done) instead of aborting. `LOAD` is not the block-loading word of standard Forth. `#` works on single cells, as in eForth.
 
 Board extras: `LED ( f -- )` switches the user LED D5. `C@ C! W@ W! @ !` reach any address: the Junior bus at $C0000, the 68681 at $F0000.
 

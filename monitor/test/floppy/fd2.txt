@@ -1,0 +1,87 @@
+# SAVE/LOAD in EhBASIC and eForth (TRAP #15 FDSAVE/FDLOAD).
+# Run from test/emu:  ./emu -r ../../monitor.bin -s ../floppy/fd2.txt
+@limit 1500000000
+DK
+BA
+@wait Ready
+@send 10 PRINT "HELLO FROM DISK"
+@send 20 FOR I=1 TO 3:PRINT I*I:NEXT
+@send SAVE 20,"SQUARES"
+@wait Ready
+@send NEW
+@wait Ready
+@send LIST
+@wait Ready
+@send LOAD 20
+@wait Ready
+@send LIST
+@wait Ready
+@send RUN
+@wait Ready
+# default name, then the errors: blank track, write protect, track range
+@send 30 PRINT "THREE LINES"
+@send SAVE 25
+@wait Ready
+@send LOAD 0
+@wait Ready
+@fdwp 1
+@send SAVE 40
+@wait Ready
+@fdwp 0
+@send SAVE 200
+@wait Ready
+@send LIST
+@wait Ready
+@send BYE
+@wait > 
+# a file that is not a BASIC program: NEW and Disk Error
+MF 2000 20FF 5A
+DS 2000 20FF 45 JUNK
+BW
+@wait Ready
+@send LOAD 45
+@wait Ready
+@send LIST
+@wait Ready
+@send LOAD 25
+@wait Ready
+@send RUN
+@wait Ready
+@send BYE
+@wait > 
+DD 18 46
+FO
+@wait session.
+@send : GREET ." hello from disk" CR ;  VARIABLE V  1234 V !
+@wait ok
+@send 50 SAVE
+@wait ok
+@send COLD
+@wait session.
+@send GREET
+@wait ok
+@send 50 LOAD
+@wait ok
+@send GREET V @ .  : GREET2 GREET GREET ;  GREET2
+@wait ok
+# a BASIC file, a blank track: the dictionary is reset to the ROM words
+@send 20 LOAD
+@wait ok
+@send GREET
+@wait ok
+@send 50 LOAD GREET
+@wait ok
+@send 0 LOAD
+@wait ok
+@send GREET
+@wait ok
+# Ctrl-C during LOAD (before 60 SAVE runs)
+@send 50 LOAD 60 SAVE
+@run 3000000
+@raw 03
+@wait ok
+@send GREET
+@wait ok
+@send BYE
+@wait > 
+DD 48 62

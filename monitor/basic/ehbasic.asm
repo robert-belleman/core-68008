@@ -103,6 +103,8 @@ API_PUTC	EQU	2
 API_PUTS	EQU	3
 API_ABORTCTL	EQU	11
 API_GETCNB	EQU	15
+API_FDSAVE	EQU	16
+API_FDLOAD	EQU	17
 
 	SECTION	code				* leave the OFFSET section of ehbasic.inc
 	ORG		BASIC_ROM
@@ -145,12 +147,97 @@ VEC_IN_none
 
 *************************************************************************************
 *
-* LOAD and SAVE: there is no storage on the board yet. To keep a program, LIST it
-* and capture the output in the terminal; to load it, NEW and paste it back.
+* LOAD and SAVE use the monitor's floppy disk calls (the format of DS/DL):
+*
+*   SAVE track [,"name"]	saves the program (start of program memory up to and
+*				including the end marker) from that track on; the
+*				name (8 characters at most, default BASIC) shows in DD
+*   LOAD track			loads a program saved with SAVE, then "Ready"
+*
+* Track numbers as in the monitor: 0-159 (80-159 = side 1). The monitor prints
+* the progress and any error message; BASIC then reports "Disk Error". The line
+* links are absolute addresses, so LOAD moves them if the program was saved
+* from program memory at another address, and checks the chain: a file that is
+* not a BASIC program gives NEW and "Disk Error".
+
+VEC_SV
+	BSR		LAB_GTBY			* track number -> d0
+	MOVE.l	d0,d1
+	MOVE.l	#'C   ',-(sp)		* name buffer, "BASIC" if none given
+	MOVE.l	#'BASI',-(sp)
+	BSR		LAB_GBYT			* next character
+	CMP.b		#',',d0
+	BNE.s		VEC_SV_go
+	MOVE.l	d1,-(sp)
+	BSR		LAB_IGBY			* skip the ","
+	BSR		LAB_EVEX			* name expression
+	ORI.b		#1,CCR			* must be a string
+	BSR		LAB_CKTM
+	BSR		LAB_22B6			* a0 = text, d0 = length
+	MOVE.l	(sp)+,d1
+	MOVE.l	#'    ',(sp)		* the name, padded with spaces
+	MOVE.l	#'    ',4(sp)
+	LEA		(sp),a1
+	CMP.l		#8,d0
+	BLS.s		VEC_SV_l
+	MOVEQ		#8,d0				* names have 8 characters at most
+VEC_SV_l
+	SUBQ.w	#1,d0
+	BMI.s		VEC_SV_go
+VEC_SV_c
+	MOVE.b	(a0)+,(a1)+
+	DBRA		d0,VEC_SV_c
+VEC_SV_go
+	MOVE.l	sp,d2				* name
+	MOVEA.l	Smeml(a3),a0		* program start
+	MOVEA.l	Sfncl(a3),a1		* after the end marker
+	SUBQ.l	#1,a1				* last byte
+	MOVEQ		#API_FDSAVE,d0
+	TRAP		#15
+	ADDQ.l	#8,sp
+	TST.l		d0
+	BNE.s		VEC_disk
+	RTS
 
 VEC_LD
-VEC_SV
-	MOVEQ		#$2E,d7			* error code $2E "Not implemented" error
+	BSR		LAB_GTBY			* track number -> d0
+	MOVE.l	d0,d1
+	MOVEA.l	Smeml(a3),a0		* load to the start of program memory
+	MOVEA.l	Ememl(a3),a1		* up to the end of memory
+	SUBQ.l	#1,a1
+	MOVEQ		#API_FDLOAD,d0
+	TRAP		#15				* d1 = length, d2 = address it was saved from
+	TST.l		d0
+	BNE.s		VEC_disk
+	MOVEA.l	Smeml(a3),a0
+	LEA		(a0,d1.l),a2		* end of the loaded bytes
+	MOVE.l	a0,d3
+	SUB.l		d2,d3				* move every link by this much
+	MOVEA.l	a0,a1
+VEC_LD_l
+	MOVE.l	(a1),d0			* next line pointer
+	BEQ.s		VEC_LD_end
+	ADD.l		d3,d0
+	BTST		#0,d0
+	BNE.s		VEC_LD_bad			* links are even
+	CMP.l		a1,d0
+	BLS.s		VEC_LD_bad			* and go forward
+	CMP.l		a2,d0
+	BCC.s		VEC_LD_bad			* and stay inside the file
+	MOVE.l	d0,(a1)
+	MOVEA.l	d0,a1
+	BRA.s		VEC_LD_l
+VEC_LD_end
+	ADDQ.l	#4,a1				* after the end marker
+	CMPA.l	a2,a1
+	BNE.s		VEC_LD_bad			* must be the end of the file
+	MOVE.l	a1,Sfncl(a3)		* end of program
+	BSR		LAB_1477			* clear the variables, reset the stack
+	BRA		LAB_1274			* "Ready"
+VEC_LD_bad
+	BSR		LAB_1463			* not a BASIC program: NEW
+VEC_disk
+	MOVEQ		#$30,d7			* error code $30 "Disk" error
 	BRA		LAB_XERR			* do error #d7, then warm start
 
 *************************************************************************************
@@ -8792,6 +8879,7 @@ LAB_BAER
 	dc.w	LAB_AD-LAB_BAER			* $2A address
 	dc.w	LAB_FO-LAB_BAER			* $2C format
 	dc.w	LAB_NI-LAB_BAER			* $2E not implemented
+	dc.w	LAB_DK-LAB_BAER			* $30 disk (floppy SAVE/LOAD)
 
 LAB_NF	dc.b	'NEXT without FOR',$00
 LAB_SN	dc.b	'Syntax',$00
@@ -8817,6 +8905,7 @@ LAB_WD	dc.b	'Wrong dimensions',$00
 LAB_AD	dc.b	'Address',$00
 LAB_FO	dc.b	'Format',$00
 LAB_NI  dc.b    'Not implemented',$00
+LAB_DK	dc.b	'Disk',$00
 
 
 *************************************************************************************

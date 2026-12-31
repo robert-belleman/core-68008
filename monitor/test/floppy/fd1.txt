@@ -1,0 +1,97 @@
+# Floppy card (emulator model): DK, DS, DD, DL, CM against the source data.
+# Run from test/emu:  ./emu -r ../../monitor.bin -s ../floppy/fd1.txt
+# The pattern is this emulator's own source (any file of 20K+ will do).
+@limit 1200000000
+@load emu.c 10000
+@load emu.c 2000
+DK
+DS 2000 6E1F 5 TEST1
+DD
+MF 2000 6E1F 0
+DL 5
+CM 2000 6E1F 10000
+DL 5 30000
+CM 30000 34E1F 10000
+# not the first track of the file / blank (unformatted) track
+DL 6
+DL 0
+# write protect
+@fdwp 1
+DS 2000 2FFF 30
+@fdwp 0
+# a damaged track: DL retries, then reports a data CRC error on track 8
+@fdflip 8 9000 3
+DL 5
+# a 1-byte file and one in quotes with a space
+DS 2000 2000 39 ONE
+DS 2000 20FF 38 "A B"
+DD 30 39
+# too big for the tracks left
+DS 2000 6E1F 155
+# the last track (79) and one past it
+DS 2000 20FF 79 LAST
+DD 70 79
+DL 80
+DD
+# 360 rpm drive: 1536 bytes per track
+@fdrpm 360
+DS 2000 6E1F 20 FAST
+DD 20 39
+MF 2000 6E1F 0
+DL 20
+CM 2000 6E1F 10000
+@fdrpm 300
+# a CPU at half speed still keeps up (bit cells half as long)
+
+@fdslow 2
+DS 2000 6E1F 15 SLOW
+MF 2000 6E1F 0
+DL 15
+CM 2000 6E1F 10000
+@fdslow 1
+# drive select: the drive answers SEL2 only
+@fdsel 1
+DK
+DK 1
+DD 0 9
+DK 0
+@fdsel 0
+# no disk / no card
+@fddisk 0
+DL 5
+@fddisk 1
+@fdcard 0
+DK
+@fdcard 1
+# Ctrl-C between tracks
+@send DS 2000 6E1F 5 TEST1
+@raw 03
+@wait > 
+DD 0 9
+# the head was left loaded? (cmd_loop turns the drive off)
+MD CC000 4
+@fdstat
+# raw read of a written track and of a blank one; a name without a track
+DR 5
+DR 60
+DS 2000 2FFF foo
+# loopback test of the card (WDA linked to RDA, no drive)
+@fdloop 1
+DT 2
+@fdloop 0
+@fddisk 1
+DT 1
+# side 1 (PB4 mod): track 85 is head position 5 on the other side; track 5 stays intact
+@fddisk 1
+DS 3000 33FF 85 SIDE1
+DD 80 89
+DD 0 14
+MF 3000 33FF 0
+DL 85
+CM 3000 33FF 11000
+DS 2000 37FF 78 ACROSS
+MF 2000 37FF 0
+DL 78
+CM 2000 37FF 10000
+DD 76 84
+DL 160

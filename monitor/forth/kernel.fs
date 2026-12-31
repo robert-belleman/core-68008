@@ -803,6 +803,73 @@ CODE LED
         NXT
 END-CODE
 
+\ Floppy: the dictionary (O_DICT up to HERE) plus a 16-byte trailer
+\ (magic, CONTEXT, LAST, CP) at the next even address go to disk with the
+\ monitor's DS format, named FORTH. The words hold absolute addresses, so a
+\ dictionary loads only into an eForth started at the same RAM address.
+\ (SAVE) ( track -- ior )  0 = done, else the monitor's error code
+CODE (SAVE)
+        move.l  (a6)+,d1
+        move.l  U_CP(a4),d0
+        addq.l  #1,d0
+        andi.w  #$FFFE,d0
+        movea.l d0,a1
+        move.l  #DICT_MAGIC,(a1)
+        move.l  U_CONTEXT(a4),4(a1)
+        move.l  U_LAST(a4),8(a1)
+        move.l  U_CP(a4),12(a1)
+        lea     15(a1),a1               ; last byte
+        lea     O_DICT(a4),a0
+        lea     .nm(pc),a2
+        move.l  a2,d2
+        moveq   #API_FDSAVE,d0
+        trap    #15
+        move.l  d0,-(a6)
+        NXT
+.nm     dc.b    "FORTH   "
+END-CODE
+
+\ (LOAD) ( track -- ior )  0 = done, -20 = not a dictionary saved from this
+\ address, else the monitor's error code. On any error the dictionary is
+\ reset to the ROM words (as after COLD): the RAM may hold part of the file.
+CODE (LOAD)
+        move.l  (a6)+,d1
+        lea     O_DICT(a4),a0
+        movea.l U_TOP(a4),a1
+        subq.l  #1,a1
+        moveq   #API_FDLOAD,d0
+        trap    #15
+        tst.l   d0
+        bne   .bad
+        moveq   #-20,d0
+        cmpa.l  d2,a0                   ; saved from this O_DICT?
+        bne   .bad
+        cmpi.l  #16,d1
+        blo   .bad
+        lea     -16(a0,d1.l),a1         ; the trailer
+        move.l  a1,d3
+        btst    #0,d3
+        bne   .bad
+        cmpi.l  #DICT_MAGIC,(a1)
+        bne   .bad
+        move.l  12(a1),d3               ; CP
+        cmp.l   a1,d3
+        bhi   .bad
+        cmp.l   a0,d3
+        blo   .bad
+        move.l  4(a1),U_CONTEXT(a4)
+        move.l  8(a1),U_LAST(a4)
+        move.l  d3,U_CP(a4)
+        clr.l   -(a6)
+        NXT
+.bad    move.l  #FORTH_LAST,U_CONTEXT(a4)
+        move.l  #FORTH_LAST,U_LAST(a4)
+        lea     O_DICT(a4),a0
+        move.l  a0,U_CP(a4)
+        move.l  d0,-(a6)
+        NXT
+END-CODE
+
 \ COLD: start eForth again with an empty dictionary
 CODE COLD
         movea.l a4,a0
@@ -1244,6 +1311,10 @@ END-CODE
 : FORGET ( -- ) TOKEN NAME? ?DUP 0= IF THROW THEN NIP
   DUP $80000 U< 0= ABORT" in ROM"
   CELL- DUP CP ! @ DUP CONTEXT ! LAST ! ;
+
+: SAVE ( track -- ) CR (SAVE) ABORT" disk error" ;
+: LOAD ( track -- ) CR (LOAD) ?DUP IF -20 = ABORT" not a dictionary saved from this address"
+  1 ABORT" disk error" THEN ;
 
 \ ================================================================ tools
 

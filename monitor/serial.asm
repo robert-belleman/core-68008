@@ -240,10 +240,16 @@ duart_isr:
                 ; or the TRAP #15 return path acts on it at a safe point.
                 tst.b   v_inmon
                 bne    .x
-                cmpi.l  #ROM_BASE,2(sp)
+                cmpi.l  #CODE_BASE,2(sp)
+                blo    .user
+                cmpi.l  #MON_CODE_TOP,2(sp)
+                blo    .x
+                ifd     RAMBUILD
+                cmpi.l  #BASIC_ROM,2(sp)
                 blo    .user
                 cmpi.l  #FORTH_ROM,2(sp)
                 blo    .x
+                endif
 .user           clr.b   v_abort
                 move.w  #V_BREAK,-(sp)
                 bra     exc_entry

@@ -14,6 +14,7 @@
 ;          api.asm       TRAP #15 service interface for user programs
 ;          disasm.asm    MC68000 disassembler
 ;          flash.asm     FL command: program the flash from RAM
+;          fdisk.asm     DK/DS/DL/DD: floppy disk via the Elektor Junior card
 ;          basic/        EhBASIC, assembled separately, included at BASIC_ROM
 ;          forth/        eForth, assembled separately, included at FORTH_ROM
 ;
@@ -102,6 +103,20 @@ WIN_TOP         equ     $D0000
 NONE_BASE       equ     $D0000          ; bus error range
 NONE_TOP        equ     $F0000
 DUART           equ     $F0000
+
+; Where the monitor's code runs. The normal build is the flash image at
+; ROM_BASE. "make ram" assembles with RAMBUILD defined: the monitor alone
+; (no EhBASIC/eForth images; BA and FO use the copies in the flash) at
+; RAM_IMAGE, as S-records to load with LO and start with GO into a running
+; monitor, to try a new monitor without flashing it.
+RAM_IMAGE       equ     $70000
+                ifd     RAMBUILD
+CODE_BASE       equ     RAM_IMAGE
+MON_CODE_TOP    equ     mon_code_end
+                else
+CODE_BASE       equ     ROM_BASE
+MON_CODE_TOP    equ     FORTH_ROM       ; (EhBASIC counts as monitor code here)
+                endif
 ADDR_MAX        equ     $FFFFF          ; highest address on a 20-bit bus
 
 VEC_TABLE       equ     $00000          ; RAM copy of the exception vectors
@@ -231,6 +246,12 @@ v_lastcr        rs.b    1
 v_repeat        rs.b    1               ; command that an empty line repeats
 v_size          rs.b    1               ; size suffix: 1, 2 or 4
 v_incall        rs.b    1               ; a CALL is outstanding
+v_fdon          rs.b    1               ; floppy card in use (cmd_loop turns it off)
+v_fdrive        rs.b    1               ; floppy drive 0-3 (SEL1-SEL4), DK sets it
+v_fdtrk         rs.b    1               ; track under the head
+v_fdpa          rs.b    1               ; floppy PIA port A output shadow
+v_fdpb          rs.b    1               ; floppy PIA port B output shadow
+                rs.b    1               ; (keeps the longs below even: "rs.w 0" does not align)
                 rs.w    0
 v_stepcnt       rs.l    1               ; remaining steps
 v_callpc        rs.l    1               ; PC to restore after CALL returns
@@ -239,6 +260,8 @@ v_mdaddr        rs.l    1               ; next MD address
 v_diaddr        rs.l    1               ; next DI address
 v_recsp         rs.l    1               ; monitor fault recovery (0 = none)
 v_recpc         rs.l    1
+v_fdapisp       rs.l    1               ; floppy API call in progress: its stack (errors return there)
+v_fderr         rs.l    1               ; floppy API error code
 v_tmp           rs.l    4
 v_decbuf        rs.b    12              ; putdec/s_dec digits (built backwards)
 v_dis_sp        rs.l    1               ; dis_one stack pointer for d_invalid
@@ -277,7 +300,7 @@ SM_OVER         equ     3               ; running to a temporary breakpoint
 ;=============================================================================
 ; ROM image
 ;=============================================================================
-                org     ROM_BASE
+                org     CODE_BASE
 
 ;------------------------------------------------- exception vector table
 ; Offsets 0 and 4 are read through the boot overlay at reset (H2): the reset
@@ -398,6 +421,9 @@ cold_start:
                 bsr     led_mon_on
                 PRINT   <13,10,13,10>
                 PRINT   <"MON68K 1.0 for core68008 (MC68008, 8 MHz). Type HE for help.",13,10>
+                ifd     RAMBUILD
+                PRINT   <"RAM TEST BUILD running at $70000 (reset returns to the flash monitor)",13,10>
+                endif
                 PRINT   <"RAM $00000-$7FFFF  ROM $80000-$BFFFF  Junior bus $C0000-$CFFFF  68681 $F0000",13,10>
                 tst.l   d7
                 beq    .ok
@@ -487,9 +513,16 @@ IDATA_ROM_END:
                 include "api.asm"
                 include "disasm.asm"
                 include "flash.asm"
+                include "fdisk.asm"
 ;=============================================================================
 
 mon_code_end:                                   ; end of the monitor (FL protects up to here)
+
+                ifd     RAMBUILD
+                if      mon_code_end>USER_USP_INIT-$1000
+                fail    "the RAM build reaches the default user stack"
+                endif
+                else
 
 ;------------------------------------------------ EhBASIC (assembled separately)
                 if      *>BASIC_ROM
@@ -510,3 +543,4 @@ rom_end:
                 fail    "monitor does not fit in the 256K flash"
                 endif
                 dcb.b   ROM_BASE+ROM_SIZE-rom_end,$FF   ; pad image to 256K
+                endif

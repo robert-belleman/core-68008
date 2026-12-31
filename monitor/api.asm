@@ -29,7 +29,9 @@ API_LED         equ     12              ; D1.B bit 0 = user LED (OP6, D5)
 API_DISASM      equ     13              ; A0 = address, A1 = buffer (64 bytes) -> D0 = length
 API_INFO        equ     14              ; -> A0 = info block, D0 = version ($0100)
 API_GETCNB      equ     15              ; -> D0 = character or -1 if none
-API_COUNT       equ     16
+API_FDSAVE      equ     16              ; A0 = start, A1 = end, D1.W = track, D2 -> name/0 -> D0 = 0/error
+API_FDLOAD      equ     17              ; D1.W = track, A0 = dest/-1, A1 = limit/0 -> D0, D1 = len, D2 = orig, A0
+API_COUNT       equ     18
 
 api_entry:
                 cmpi.w  #API_COUNT,d0
@@ -70,6 +72,8 @@ api_table:      dc.w    api_exit-api_table
                 dc.w    api_disasm-api_table
                 dc.w    api_info-api_table
                 dc.w    api_getcnb-api_table
+                dc.w    api_fdsave-api_table
+                dc.w    api_fdload-api_table
 
 api_exit:       addq.l  #4,sp                   ; drop the JSR return
                 movea.l (sp)+,a6
